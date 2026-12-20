@@ -1,0 +1,23 @@
+# ~/.config/schaefer/config.toml — everything is optional.
+
+# Local home-manager repository.
+repo = "~/git/hm"
+
+# Seconds until ssh gives up connecting to a host.
+connect_timeout = 5
+
+# Forward the local ssh agent for jobs and shells, so git on the host reaches
+# origin with the local key.
+forward_agent = true
+
+# Minutes between automatic probes of all hosts; 0 = only on start and `r`.
+probe_interval = 5
+
+# Hosts come from the target-<host> bookmarks and hosts/<host>.nix.
+# Override how to reach one, or keep schaefer from contacting it at all.
+[hosts.workbox]
+disabled = true
+
+# [hosts.laptop]
+# ssh = "me@laptop.lan"
+# repo = "~/src/hm"

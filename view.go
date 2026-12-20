@@ -1,0 +1,420 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+)
+
+// Basic ANSI colours, so the terminal's own palette (stylix) applies.
+var (
+	stRed    = lipgloss.NewStyle().Foreground(lipgloss.Red)
+	stGreen  = lipgloss.NewStyle().Foreground(lipgloss.Green)
+	stYellow = lipgloss.NewStyle().Foreground(lipgloss.Yellow)
+	stBlue   = lipgloss.NewStyle().Foreground(lipgloss.Blue)
+	stCyan   = lipgloss.NewStyle().Foreground(lipgloss.Cyan)
+	stMag    = lipgloss.NewStyle().Foreground(lipgloss.Magenta)
+	stDim    = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
+	stBold   = lipgloss.NewStyle().Bold(true)
+	stKey    = lipgloss.NewStyle().Foreground(lipgloss.Blue).Bold(true)
+	stTitle  = lipgloss.NewStyle().Foreground(lipgloss.Black).Background(lipgloss.Green).Bold(true).Padding(0, 1)
+	stHead   = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Bold(true)
+	stSel    = lipgloss.NewStyle().Bold(true)
+	stRule   = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
+)
+
+func ago(t time.Time) string {
+	if t.IsZero() {
+		return "—"
+	}
+	d := time.Since(t)
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	}
+}
+
+func short(id string) string {
+	if len(id) > 8 {
+		return id[:8]
+	}
+	return id
+}
+
+// pad pads or truncates s (which may contain ANSI codes) to exactly w cells.
+func pad(s string, w int) string {
+	if w <= 0 {
+		return ""
+	}
+	s = ansi.Truncate(s, w, "…")
+	if n := lipgloss.Width(s); n < w {
+		s += strings.Repeat(" ", w-n)
+	}
+	return s
+}
+
+// health is the one-glyph summary in front of each host.
+func (m *model) health(host string) string {
+	ref := m.repo.Hosts[host]
+	p, probed := m.probes[host]
+	switch {
+	case m.cfg.host(host).Disabled:
+		return stDim.Render("○")
+	case probed && p.Err != "", probed && p.Conflict, ref.Ahead > 0:
+		return stRed.Render("●")
+	case !ref.HasMark, len(ref.Missing) > 0, !ref.Target.Pushed(), probed && p.Dirty:
+		return stYellow.Render("●")
+	case probed && p.Parent != "" && p.Parent != ref.Target.Local.ID && p.Parent != m.repo.Main.Local.ID:
+		return stYellow.Render("●")
+	case !probed || !p.Done:
+		return stDim.Render("●")
+	}
+	return stGreen.Render("●")
+}
+
+func (m *model) targetCell(ref *HostRef) string {
+	var s string
+	switch {
+	case !ref.HasMark:
+		return stYellow.Render("no bookmark")
+	case ref.Ahead > 0:
+		s = stRed.Render(fmt.Sprintf("+%d diverged", ref.Ahead))
+	case len(ref.Missing) == 0:
+		s = stGreen.Render("✓ main")
+	default:
+		s = stYellow.Render(fmt.Sprintf("−%d", len(ref.Missing))) + stDim.Render(" "+short(ref.Target.Local.ID))
+	}
+	switch {
+	case ref.Target.Origin == "":
+		s += stYellow.Render(" ⇡new")
+	case !ref.Target.Pushed():
+		s += stYellow.Render(" ⇡")
+	}
+	return s
+}
+
+func (m *model) checkoutCell(host string, ref *HostRef) string {
+	p, ok := m.probes[host]
+	switch {
+	case m.probing[host] && (!ok || !p.Done):
+		return m.spin.View()
+	case !ok:
+		return stDim.Render("—")
+	case p.Err != "":
+		if m.cfg.host(host).Disabled {
+			return stDim.Render("disabled")
+		}
+		return stRed.Render("unreachable")
+	case !p.HasRepo:
+		return stRed.Render("no repo")
+	case p.Parent == m.repo.Main.Local.ID:
+		return stGreen.Render("main")
+	case p.Parent == ref.Target.Local.ID:
+		return "target"
+	case !p.Rel.Known:
+		return stMag.Render("unknown " + short(p.Parent))
+	case p.Rel.Behind > 0:
+		return stYellow.Render(fmt.Sprintf("−%d", p.Rel.Behind)) + stDim.Render(" "+short(p.Parent))
+	}
+	return stMag.Render("≠ main " + short(p.Parent))
+}
+
+func (m *model) jobCell(host string) string {
+	j, ok := m.jobs[m.lastJob[host]]
+	switch {
+	case !ok:
+		return ""
+	case j.Running:
+		return m.spin.View() + " " + stYellow.Render(j.Action.Name)
+	case j.Err != nil:
+		return stRed.Render("✗ " + j.Action.Name)
+	}
+	return stGreen.Render("✓ "+j.Action.Name) + stDim.Render(" "+ago(j.End))
+}
+
+type column struct {
+	title string
+	width int
+}
+
+func (m *model) columns() []column {
+	hw := 6
+	for _, h := range m.hosts {
+		hw = max(hw, len(h)+2)
+	}
+	return []column{
+		{"", 4}, {"HOST", hw}, {"TARGET", 16}, {"CHECKOUT", 16}, {"WC", 7},
+		{"GEN", 5}, {"SWITCHED", 10}, {"JOB", 0},
+	}
+}
+
+func (m *model) row(cols []column, cells []string) string {
+	var b strings.Builder
+	used := 0
+	for i, c := range cols {
+		w := c.width
+		if w == 0 {
+			w = max(m.width-used, 0)
+		}
+		b.WriteString(pad(cells[i], w))
+		used += w
+	}
+	return strings.TrimRight(b.String(), " ")
+}
+
+func (m *model) tableView() []string {
+	cols := m.columns()
+	titles := make([]string, len(cols))
+	for i, c := range cols {
+		titles[i] = stHead.Render(c.title)
+	}
+	lines := []string{m.row(cols, titles)}
+	for i, h := range m.hosts {
+		ref := m.repo.Hosts[h]
+		p, probed := m.probes[h]
+		cur := " "
+		if i == m.cursor {
+			cur = stBlue.Render("▸")
+		}
+		mark := " "
+		if m.marked[h] {
+			mark = stCyan.Render("✚")
+		}
+		name := h
+		if i == m.cursor {
+			name = stSel.Render(h)
+		}
+		if h == m.local {
+			name += stDim.Render(" ⌂")
+		}
+		wc, gen, sw := stDim.Render("—"), stDim.Render("—"), stDim.Render("—")
+		if probed && p.Err == "" {
+			if p.HasRepo {
+				switch {
+				case p.Conflict:
+					wc = stRed.Render("conflict")
+				case p.Dirty:
+					wc = stYellow.Render("dirty")
+				default:
+					wc = stDim.Render("clean")
+				}
+			}
+			if p.Gen > 0 {
+				gen = fmt.Sprint(p.Gen)
+			}
+			sw = ago(p.Switched)
+		}
+		cells := []string{cur + mark + m.health(h), name, m.targetCell(ref), m.checkoutCell(h, ref), wc, gen, sw, m.jobCell(h)}
+		lines = append(lines, m.row(cols, cells))
+	}
+	return lines
+}
+
+func (m *model) headerView() string {
+	title := stTitle.Render("schaefer")
+	if m.repo == nil {
+		if m.repoErr != nil {
+			return title + " " + stRed.Render(m.repoErr.Error())
+		}
+		return title + " " + m.spin.View() + stDim.Render(" reading "+m.repoDir)
+	}
+	r := m.repo
+	parts := []string{stDim.Render(strings.Replace(m.repoDir, expandHome("~"), "~", 1))}
+	main := "main " + stBold.Render(short(r.Main.Local.ID))
+	if r.Main.Pushed() {
+		main += stGreen.Render(" =origin")
+	} else {
+		main += stYellow.Render(" ≠origin " + short(r.Main.Origin))
+	}
+	parts = append(parts, main)
+	switch {
+	case r.Conflict:
+		parts = append(parts, stRed.Render("@ conflict"))
+	case r.Dirty:
+		parts = append(parts, stYellow.Render("@ dirty"))
+	default:
+		parts = append(parts, stDim.Render("@ clean"))
+	}
+	if r.Heads > 1 {
+		parts = append(parts, stYellow.Render(fmt.Sprintf("%d heads", r.Heads)))
+	}
+	if m.repoErr != nil {
+		parts = append(parts, stRed.Render(m.repoErr.Error()))
+	} else if m.repoLoading {
+		parts = append(parts, m.spin.View())
+	}
+	return title + " " + strings.Join(parts, stDim.Render(" · "))
+}
+
+func (m *model) infoLines(host string) []string {
+	ref := m.repo.Hosts[host]
+	t := m.target(host)
+	var l []string
+	where := "local"
+	if !t.Local {
+		where = "ssh " + t.SSH
+	}
+	l = append(l, stBold.Render(host)+stDim.Render("  "+where+" · "+t.Repo))
+
+	if ref.HasMark {
+		tb := ref.Target
+		push := stGreen.Render("pushed")
+		if tb.Origin == "" {
+			push = stYellow.Render("not on origin")
+		} else if !tb.Pushed() {
+			push = stYellow.Render("origin at " + short(tb.Origin))
+		}
+		l = append(l, fmt.Sprintf("%s %s %s  %s  %s",
+			stDim.Render("target  "), stBlue.Render(short(tb.Local.ID)), tb.Local.Desc,
+			stDim.Render(ago(tb.Local.Time)), push))
+	} else {
+		l = append(l, stDim.Render("target  ")+" "+stYellow.Render("no bookmark target-"+host+" yet"))
+	}
+
+	p, probed := m.probes[host]
+	switch {
+	case !probed || !p.Done:
+		l = append(l, stDim.Render("host     not probed yet"))
+	case p.Err != "":
+		l = append(l, stDim.Render("host     ")+stRed.Render(p.Err))
+	default:
+		co := "no repository"
+		if p.HasRepo {
+			co = stBlue.Render(short(p.Parent))
+			switch {
+			case p.Parent == m.repo.Main.Local.ID:
+				co += " = main"
+			case p.Parent == ref.Target.Local.ID:
+				co += " = target"
+			case !p.Rel.Known:
+				co += stMag.Render(" unknown here: commits on the host not pushed or not fetched")
+			default:
+				co += fmt.Sprintf(" %d behind main", p.Rel.Behind)
+			}
+		}
+		l = append(l, stDim.Render("checkout ")+co)
+		l = append(l, stDim.Render("home     ")+fmt.Sprintf("generation %d, switched %s (%s)",
+			p.Gen, ago(p.Switched), p.Switched.Format("2006-01-02 15:04"))+stDim.Render("  probed "+ago(p.At)))
+	}
+
+	// What to do next.
+	var hints []string
+	if ref.HasMark && probed && p.Err == "" && p.HasRepo && p.Parent != ref.Target.Local.ID {
+		hints = append(hints, "checkout differs from target: switched without bookmarks-sync, or pulled without switching")
+	}
+	if ref.Ahead > 0 {
+		hints = append(hints, fmt.Sprintf("target has %d commits that main lacks: rebase or merge them", ref.Ahead))
+	}
+	if ref.HasMark && !ref.Target.Pushed() {
+		hints = append(hints, "target bookmark differs from origin: push")
+	}
+	if len(ref.Missing) > 0 {
+		hints = append(hints, "behind main: deploy (d) runs pull → bookmarks-sync → switch → push")
+	}
+	for _, h := range hints {
+		l = append(l, stYellow.Render("→ ")+h)
+	}
+
+	if len(ref.Missing) > 0 {
+		l = append(l, "", stHead.Render(fmt.Sprintf("%d commits not on %s yet (target..main)", len(ref.Missing), host)))
+		for _, c := range ref.Missing {
+			l = append(l, fmt.Sprintf("  %s %s %s %s", stBlue.Render(short(c.ID)), stMag.Render(c.Change),
+				stDim.Render(pad(ago(c.Time), 9)), c.Desc))
+		}
+	}
+	return l
+}
+
+func (m *model) logLines(host string) []string {
+	j, ok := m.jobs[m.lastJob[host]]
+	if !ok {
+		return []string{stDim.Render("no job has run on " + host + " yet")}
+	}
+	return j.Lines
+}
+
+func (m *model) chromeHeight() int {
+	h := 2 + 1 + len(m.hosts) + 1 + 1 // header, blank, table, blank, pane rule
+	h += 1                            // status line
+	h += lipgloss.Height(m.help.View(m.keys))
+	return h
+}
+
+// syncPane refreshes the bottom pane; reset scrolls it to the natural place
+// (top for info, bottom for logs). Logs follow new output while at the bottom.
+func (m *model) syncPane(reset bool) {
+	m.vp.SetWidth(m.width)
+	m.vp.SetHeight(max(m.height-m.chromeHeight(), 3))
+	host := m.selected()
+	if m.repo == nil || host == "" {
+		m.vp.SetContentLines(nil)
+		return
+	}
+	if m.pane == paneInfo {
+		m.vp.SetContentLines(m.infoLines(host))
+		if reset {
+			m.vp.GotoTop()
+		}
+		return
+	}
+	follow := reset || m.vp.AtBottom()
+	m.vp.SetContentLines(m.logLines(host))
+	if follow {
+		m.vp.GotoBottom()
+	}
+}
+
+func (m *model) paneRule() string {
+	host := m.selected()
+	tabs := []string{"info", "log"}
+	for i, t := range tabs {
+		if pane(i) == m.pane {
+			tabs[i] = stBold.Render("[" + t + "]")
+		} else {
+			tabs[i] = stDim.Render(" " + t + " ")
+		}
+	}
+	label := " " + host + " " + strings.Join(tabs, "") + " "
+	if m.pane == paneLog && m.vp.TotalLineCount() > m.vp.Height() {
+		label += stDim.Render(fmt.Sprintf("%d%% ", int(m.vp.ScrollPercent()*100)))
+	}
+	rest := max(m.width-lipgloss.Width(label)-2, 0)
+	return stRule.Render("──") + label + stRule.Render(strings.Repeat("─", rest))
+}
+
+func (m *model) View() tea.View {
+	var b strings.Builder
+	b.WriteString(m.headerView() + "\n\n")
+	if m.repo != nil {
+		for _, l := range m.tableView() {
+			b.WriteString(l + "\n")
+		}
+		b.WriteString("\n" + m.paneRule() + "\n")
+		b.WriteString(m.vp.View() + "\n")
+	}
+	switch {
+	case m.confirm != nil:
+		b.WriteString(stYellow.Render(fmt.Sprintf("Run %s on %s? ", m.confirm.action.title(), strings.Join(m.confirm.hosts, ", "))) +
+			stKey.Render("y") + stDim.Render("/") + stKey.Render("N"))
+	case m.statusErr:
+		b.WriteString(stRed.Render(m.status))
+	default:
+		b.WriteString(stDim.Render(m.status))
+	}
+	b.WriteString("\n" + m.help.View(m.keys))
+
+	v := tea.NewView(b.String())
+	v.AltScreen = true
+	v.WindowTitle = "schaefer"
+	return v
+}
