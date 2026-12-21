@@ -1,7 +1,7 @@
-// schaefer keeps an eye on the herd of home-manager hosts: where each host's
-// target bookmark stands relative to main, what each host has checked out and
-// switched to, and runs the Taskfile tasks (pull, bookmarks-sync, switch,
-// push, ...) locally or over ssh.
+// schaefer keeps your home-manager herd in sync, with jj and Task: it shows
+// where each host's target bookmark stands relative to main, what each host
+// has checked out and switched to, and runs the Taskfile tasks (pull,
+// bookmarks-sync, switch, push, ...) locally or over ssh.
 package main
 
 import (

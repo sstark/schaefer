@@ -2,9 +2,15 @@
 
 # schaefer
 
-A TUI that keeps the herd together: every host of a home-manager flake
-repository (managed with jj, a Taskfile and `target-<host>` bookmarks) at a
-glance, and the Taskfile tasks one key away, locally or over ssh.
+**Keep your home-manager herd in sync, with jj and Task.**
+
+One home-manager flake, many machines, and each of them drifts in its own
+way: one was switched last week, one pulled but never switched, one carries a
+commit nobody pushed. schaefer shows the whole herd on one screen: how far
+each host's `target-<host>` bookmark trails `main`, what the host really has
+checked out, and when it last switched. Then it herds the stragglers home:
+pull, bookmarks-sync, switch and push run as your own Taskfile tasks, on this
+machine or over ssh, for one host or all marked hosts at once.
 
 ```
  schaefer  ~/git/hm · main 9af98c49 =origin · @ clean

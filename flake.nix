@@ -1,5 +1,5 @@
 {
-  description = "TUI for the herd of home-manager hosts: target bookmarks, checkouts, switches, tasks";
+  description = "Keep your home-manager herd in sync, with jj and Task";
 
   inputs.nixpkgs.url = "nixpkgs/nixos-26.11";
 
@@ -20,7 +20,7 @@
           };
           vendorHash = "sha256-B5hWPz1HBX68sxdxpRttqOfUIiF5s9L4z9bsnVo2DB4=";
           meta = {
-            description = "TUI for the herd of home-manager hosts";
+            description = "Keep your home-manager herd in sync, with jj and Task";
             homepage = "https://github.com/sstark/schaefer";
             mainProgram = "schaefer";
           };
