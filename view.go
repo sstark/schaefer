@@ -103,6 +103,8 @@ func (m *model) health(host string) string {
 func (m *model) targetCell(ref *HostRef) string {
 	var s string
 	switch {
+	case !ref.HasMark && ref.Target.Origin != "":
+		return stYellow.Render("untracked")
 	case !ref.HasMark:
 		return stYellow.Render("no bookmark")
 	case ref.Ahead > 0:
@@ -299,6 +301,8 @@ func (m *model) infoLines(host string) []string {
 		l = append(l, fmt.Sprintf("%s %s %s  %s  %s",
 			stDim.Render("target  "), stBlue.Render(short(tb.Local.ID)), tb.Local.Desc,
 			stDim.Render(ago(tb.Local.Time)), push))
+	} else if ref.Target.Origin != "" {
+		l = append(l, stDim.Render("target  ")+" "+stYellow.Render("target-"+host+" only on origin, not tracked here"))
 	} else {
 		l = append(l, stDim.Render("target  ")+" "+stYellow.Render("no bookmark target-"+host+" yet"))
 	}
@@ -364,6 +368,16 @@ func (m *model) infoLines(host string) []string {
 // hints explain in plain words what is off with a host and which key fixes it.
 func (m *model) hints(host string, ref *HostRef, p Probe, probed bool) []string {
 	var hints []string
+	bm := targetPrefix + host
+	switch {
+	case !ref.HasMark && ref.Target.Origin != "":
+		hints = append(hints, "The bookmark "+bm+" exists on origin but is not tracked in the repository "+
+			"here, so it has no local copy (as after a fresh clone). Track it with: jj bookmark track "+
+			bm+"@origin")
+	case !ref.HasMark:
+		hints = append(hints, "There is no bookmark "+bm+" yet. Create it once with: jj bookmark create "+
+			bm+" -r main, then push it (P). bookmarks-sync only moves existing bookmarks.")
+	}
 	if ref.HasMark && probed && p.Err == "" && p.HasRepo && p.Parent != ref.Target.Local.ID {
 		// Both behind counts are relative to main, so on a linear history the
 		// smaller one is the newer commit.

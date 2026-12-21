@@ -70,7 +70,7 @@ to follow it:
 | -------- | ------- |
 | ●        | green: on main and settled; yellow: something to do; red: unreachable, conflict or diverged |
 | HOST     | from the `target-<host>` bookmarks and `hosts/<host>.nix`; ⌂ marks this machine |
-| TARGET   | `target-<host>` relative to main: `✓ main` or `−N` commits behind; `⇡` = not pushed |
+| TARGET   | `target-<host>` relative to main: `✓ main` or `−N` commits behind; `⇡` = not pushed; `no bookmark` or `untracked` (only on origin, as after a fresh clone: `jj bookmark track target-<host>@origin`) |
 | CHECKOUT | what `@-` is in the host's own repository: `main`, `target`, `−N` behind main, or `unknown` (commits that never reached origin) |
 | WC       | the host's working copy: clean, dirty, conflict |
 | GEN      | current home-manager generation on the host |

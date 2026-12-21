@@ -31,7 +31,7 @@ func (b Bookmark) Pushed() bool { return b.Local.ID == b.Origin }
 // HostRef is what the local repository knows about a host.
 type HostRef struct {
 	Target  Bookmark
-	HasMark bool     // a target-<host> bookmark exists
+	HasMark bool     // a local target-<host> bookmark exists
 	Missing []Commit // target..main: commits the host has not got yet
 	Ahead   int      // main..target: commits on target that main lacks
 }
@@ -130,7 +130,11 @@ func loadRepo(dir string) (*RepoState, error) {
 			if st.Hosts[host] == nil {
 				st.Hosts[host] = &HostRef{}
 			}
-			st.Hosts[host].HasMark = true
+			// Only a local bookmark can be used in revsets: one that is
+			// only on origin (untracked, as after a fresh clone) is not.
+			if remote == "." {
+				st.Hosts[host].HasMark = true
+			}
 			b = &st.Hosts[host].Target
 		default:
 			continue
