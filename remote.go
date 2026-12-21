@@ -24,7 +24,13 @@ echo "gen=$(readlink "$p")"
 echo "mtime=$(stat -c %Y "$p" 2>/dev/null || stat -f %m "$p" 2>/dev/null)"
 if cd "$R" 2>/dev/null; then
   echo "repo=yes"
-  echo "wc=$(jj log --no-pager --color=never --no-graph -r @ -T 'if(empty,"clean","dirty") ++ " " ++ if(conflict,"conflict","-") ++ " " ++ parents.map(|c| c.commit_id().short(12)).join(",")' 2>&1 | head -1)"
+  wc() { jj log --no-pager --color=never --no-graph -r @ -T 'if(empty,"clean","dirty") ++ " " ++ if(conflict,"conflict","-") ++ " " ++ parents.map(|c| c.commit_id().short(12)).join(",")'; }
+  # warnings on stderr (deprecated config, ...) must not hide the answer
+  if out=$(wc 2>/dev/null); then
+    echo "wc=$out"
+  else
+    echo "wc=$(wc 2>&1 | grep -m1 '^Error' || echo 'jj log failed')"
+  fi
 else
   echo "repo=no"
 fi
