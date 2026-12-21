@@ -12,15 +12,7 @@ checked out, and when it last switched. Then it herds the stragglers home:
 pull, bookmarks-sync, switch and push run as your own Taskfile tasks, on this
 machine or over ssh, for one host or all marked hosts at once.
 
-```
- schaefer  ~/git/hm · main 9af98c49 =origin · @ clean
-
-    HOST           TARGET          CHECKOUT        WC     GEN  SWITCHED  JOB
-▸ ● desktop ⌂      −5 83bff1b1     main            clean  866  7h ago
-  ● laptop         −12 87817ae4    target          clean  50   13h ago
-  ● server         −5 83bff1b1     target          clean  216  7h ago    ✓ fetch just now
-  ● buildbox       ✓ main          main            clean  5    2h ago
-```
+![schaefer showing seven hosts: two in sync, three behind main, two unreachable; the selected host lists the six commits it has not got yet](screenshot.png)
 
 ## Assumptions
 
