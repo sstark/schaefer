@@ -27,6 +27,14 @@ var (
 	stRule   = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
 )
 
+// commits renders "1 commit" or "n commits".
+func commits(n int) string {
+	if n == 1 {
+		return "1 commit"
+	}
+	return fmt.Sprintf("%d commits", n)
+}
+
 func ago(t time.Time) string {
 	if t.IsZero() {
 		return "—"
@@ -123,6 +131,10 @@ func (m *model) checkoutCell(host string, ref *HostRef) string {
 		return "target"
 	case !p.Rel.Known:
 		return stMag.Render("unknown " + short(p.Parent))
+	case p.Rel.Ahead > 0 && p.Rel.Behind == 0:
+		return stCyan.Render(fmt.Sprintf("+%d new", p.Rel.Ahead)) + stDim.Render(" "+short(p.Parent))
+	case p.Rel.Ahead > 0:
+		return stMag.Render(fmt.Sprintf("+%d/−%d", p.Rel.Ahead, p.Rel.Behind)) + stDim.Render(" "+short(p.Parent))
 	case p.Rel.Behind > 0:
 		return stYellow.Render(fmt.Sprintf("−%d", p.Rel.Behind)) + stDim.Render(" "+short(p.Parent))
 	}
@@ -298,6 +310,10 @@ func (m *model) infoLines(host string) []string {
 				co += " = target"
 			case !p.Rel.Known:
 				co += stMag.Render(" unknown here: commits on the host not pushed or not fetched")
+			case p.Rel.Ahead > 0 && p.Rel.Behind == 0:
+				co += fmt.Sprintf(" %d new on top of main", p.Rel.Ahead)
+			case p.Rel.Ahead > 0:
+				co += fmt.Sprintf(" side branch: %d ahead of main, %d behind", p.Rel.Ahead, p.Rel.Behind)
 			default:
 				co += fmt.Sprintf(" %d behind main", p.Rel.Behind)
 			}
@@ -307,22 +323,8 @@ func (m *model) infoLines(host string) []string {
 			p.Gen, ago(p.Switched), p.Switched.Format("2006-01-02 15:04"))+stDim.Render("  probed "+ago(p.At)))
 	}
 
-	// What to do next.
-	var hints []string
-	if ref.HasMark && probed && p.Err == "" && p.HasRepo && p.Parent != ref.Target.Local.ID {
-		hints = append(hints, "checkout differs from target: switched without bookmarks-sync, or pulled without switching")
-	}
-	if ref.Ahead > 0 {
-		hints = append(hints, fmt.Sprintf("target has %d commits that main lacks: rebase or merge them", ref.Ahead))
-	}
-	if ref.HasMark && !ref.Target.Pushed() {
-		hints = append(hints, "target bookmark differs from origin: push")
-	}
-	if len(ref.Missing) > 0 {
-		hints = append(hints, "behind main: deploy (d) runs pull → bookmarks-sync → switch → push")
-	}
-	for _, h := range hints {
-		l = append(l, stYellow.Render("→ ")+h)
+	for _, h := range m.hints(host, ref, p, probed) {
+		l = append(l, m.wrapHint(h)...)
 	}
 
 	if len(ref.Missing) > 0 {
@@ -333,6 +335,69 @@ func (m *model) infoLines(host string) []string {
 		}
 	}
 	return l
+}
+
+// hints explain in plain words what is off with a host and which key fixes it.
+func (m *model) hints(host string, ref *HostRef, p Probe, probed bool) []string {
+	var hints []string
+	if ref.HasMark && probed && p.Err == "" && p.HasRepo && p.Parent != ref.Target.Local.ID {
+		// Both behind counts are relative to main, so on a linear history the
+		// smaller one is the newer commit.
+		switch {
+		case !p.Rel.Known:
+			hints = append(hints, "The repository on "+host+" has a commit checked out that is unknown here. "+
+				"It was probably committed on "+host+" and not pushed yet: push (P) it from there. "+
+				"If another machine pushed it, fetch (f) here.")
+		case p.Rel.Ahead > 0 && p.Rel.Behind == 0:
+			hints = append(hints, fmt.Sprintf("The repository on %s has %s on top of main that "+
+				"are not in main yet. To roll them out, bookmarks-sync (b) moves main and the target "+
+				"bookmark to them, then switch (s) and push (P). Deploy (d) does all of that.",
+				host, commits(p.Rel.Ahead)))
+		case p.Rel.Ahead > 0:
+			hints = append(hints, fmt.Sprintf("The repository on %s has a side branch checked out: %s "+
+				"that main lacks, and %d on main that it lacks. Rebase it onto main, e.g. in "+
+				"jjui (J) or a shell (o).", host, commits(p.Rel.Ahead), p.Rel.Behind))
+		case p.Rel.Behind < len(ref.Missing):
+			hints = append(hints, fmt.Sprintf("The repository on %s has %s checked out that are newer than its "+
+				"target bookmark says are deployed. Either they were switched to but the bookmark was never "+
+				"moved (bookmarks-sync, b), or they were pulled but not switched to yet (switch, s). "+
+				"Deploy (d) covers both cases.", host, commits(len(ref.Missing)-p.Rel.Behind)))
+		case p.Rel.Behind > len(ref.Missing):
+			hints = append(hints, "The repository on "+host+" has an older commit checked out than its target "+
+				"bookmark, so the next switch there would go back in time. Pull (p) first, or deploy (d).")
+		default:
+			hints = append(hints, "The repository on "+host+" has a different commit checked out than its "+
+				"target bookmark. Look at it with jjui (J) or a shell (o).")
+		}
+	}
+	if ref.Ahead > 0 {
+		hints = append(hints, fmt.Sprintf("The target bookmark has %s that main does not have: they "+
+			"were deployed to %s but never made it into main. Rebase them onto main (or merge), then push.",
+			commits(ref.Ahead), host))
+	}
+	if ref.HasMark && !ref.Target.Pushed() {
+		hints = append(hints, "The target bookmark points somewhere else here than on origin. "+
+			"If it was moved on this machine, push (P); if another machine moved it, fetch (f).")
+	}
+	if len(ref.Missing) > 0 {
+		hints = append(hints, fmt.Sprintf("%s on main not deployed to %s yet. Deploy (d) runs "+
+			"pull → bookmarks-sync → switch → push there.", commits(len(ref.Missing)), host))
+	}
+	return hints
+}
+
+// wrapHint renders a hint as an arrow and a paragraph wrapped to the pane.
+func (m *model) wrapHint(h string) []string {
+	text := lipgloss.NewStyle().Width(max(m.width-4, 20)).Render(h)
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lead := "  "
+		if i == 0 {
+			lead = stYellow.Render("→ ")
+		}
+		lines[i] = lead + strings.TrimRight(lines[i], " ")
+	}
+	return lines
 }
 
 func (m *model) logLines(host string) []string {

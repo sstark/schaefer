@@ -179,6 +179,7 @@ func loadRepo(dir string) (*RepoState, error) {
 type Relation struct {
 	Known  bool // the local repository has the commit
 	Behind int  // commits in id..main
+	Ahead  int  // commits in main..id: new work not in main yet
 }
 
 func relate(dir, id string) Relation {
@@ -192,11 +193,14 @@ func relate(dir, id string) Relation {
 	if err != nil || out == "" {
 		return Relation{}
 	}
-	out, err = jj(ctx, dir, ro, "log", "--no-graph", "-r", id+"..main", "-T", `"x"`)
-	if err != nil {
-		return Relation{Known: true}
+	rel := Relation{Known: true}
+	if out, err := jj(ctx, dir, ro, "log", "--no-graph", "-r", id+"..main", "-T", `"x"`); err == nil {
+		rel.Behind = len(out)
 	}
-	return Relation{Known: true, Behind: len(out)}
+	if out, err := jj(ctx, dir, ro, "log", "--no-graph", "-r", "main.."+id, "-T", `"x"`); err == nil {
+		rel.Ahead = len(out)
+	}
+	return rel
 }
 
 // fetch runs jj git fetch in the local repository, for after a host pushed.
