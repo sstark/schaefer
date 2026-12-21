@@ -180,6 +180,7 @@ type Relation struct {
 	Known  bool // the local repository has the commit
 	Behind int  // commits in id..main
 	Ahead  int  // commits in main..id: new work not in main yet
+	New    []Commit
 }
 
 func relate(dir, id string) Relation {
@@ -197,8 +198,9 @@ func relate(dir, id string) Relation {
 	if out, err := jj(ctx, dir, ro, "log", "--no-graph", "-r", id+"..main", "-T", `"x"`); err == nil {
 		rel.Behind = len(out)
 	}
-	if out, err := jj(ctx, dir, ro, "log", "--no-graph", "-r", "main.."+id, "-T", `"x"`); err == nil {
-		rel.Ahead = len(out)
+	if out, err := jj(ctx, dir, ro, "log", "--no-graph", "-r", "main.."+id, "-T", commitTemplate); err == nil {
+		rel.New = parseCommits(out)
+		rel.Ahead = len(rel.New)
 	}
 	return rel
 }

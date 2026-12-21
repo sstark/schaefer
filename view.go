@@ -327,12 +327,17 @@ func (m *model) infoLines(host string) []string {
 		l = append(l, m.wrapHint(h)...)
 	}
 
+	// Two lists that must not be confused: work on the host that main lacks
+	// (cyan, +), and main's commits the host lacks (yellow, −).
+	if probed && p.Err == "" && len(p.Rel.New) > 0 {
+		l = append(l, "", stCyan.Bold(true).Render(fmt.Sprintf("▲ %s on %s, not in main yet", commits(len(p.Rel.New)), host))+
+			stDim.Render("  main..checkout · to roll out: b, s, P or d"))
+		l = append(l, commitLines(p.Rel.New, stCyan.Render("┃ +"))...)
+	}
 	if len(ref.Missing) > 0 {
-		l = append(l, "", stHead.Render(fmt.Sprintf("%d commits not on %s yet (target..main)", len(ref.Missing), host)))
-		for _, c := range ref.Missing {
-			l = append(l, fmt.Sprintf("  %s %s %s %s", stBlue.Render(short(c.ID)), stMag.Render(c.Change),
-				stDim.Render(pad(ago(c.Time), 9)), c.Desc))
-		}
+		l = append(l, "", stYellow.Bold(true).Render(fmt.Sprintf("▼ %s on main, not deployed to %s yet", commits(len(ref.Missing)), host))+
+			stDim.Render("  target..main · to deploy: d"))
+		l = append(l, commitLines(ref.Missing, stYellow.Render("┃ −"))...)
 	}
 	return l
 }
@@ -349,9 +354,9 @@ func (m *model) hints(host string, ref *HostRef, p Probe, probed bool) []string 
 				"It was probably committed on "+host+" and not pushed yet: push (P) it from there. "+
 				"If another machine pushed it, fetch (f) here.")
 		case p.Rel.Ahead > 0 && p.Rel.Behind == 0:
-			hints = append(hints, fmt.Sprintf("The repository on %s has %s on top of main that "+
-				"are not in main yet. To roll them out, bookmarks-sync (b) moves main and the target "+
-				"bookmark to them, then switch (s) and push (P). Deploy (d) does all of that.",
+			hints = append(hints, fmt.Sprintf("The repository on %s is ahead of main by %s (listed "+
+				"below in cyan). To roll that out: bookmarks-sync (b) moves main and the target bookmark "+
+				"there, then switch (s) and push (P). Deploy (d) does all of that.",
 				host, commits(p.Rel.Ahead)))
 		case p.Rel.Ahead > 0:
 			hints = append(hints, fmt.Sprintf("The repository on %s has a side branch checked out: %s "+
@@ -398,6 +403,15 @@ func (m *model) wrapHint(h string) []string {
 		lines[i] = lead + strings.TrimRight(lines[i], " ")
 	}
 	return lines
+}
+
+func commitLines(cs []Commit, gutter string) []string {
+	var l []string
+	for _, c := range cs {
+		l = append(l, fmt.Sprintf("  %s %s %s %s %s", gutter, stBlue.Render(short(c.ID)), stMag.Render(c.Change),
+			stDim.Render(pad(ago(c.Time), 9)), c.Desc))
+	}
+	return l
 }
 
 func (m *model) logLines(host string) []string {
