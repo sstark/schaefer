@@ -302,9 +302,9 @@ func (m *model) infoLines(host string) []string {
 			stDim.Render("target  "), stBlue.Render(short(tb.Local.ID)), tb.Local.Desc,
 			stDim.Render(ago(tb.Local.Time)), push))
 	} else if ref.Target.Origin != "" {
-		l = append(l, stDim.Render("target  ")+" "+stYellow.Render("target-"+host+" only on origin, not tracked here"))
+		l = append(l, stDim.Render("target  ")+" "+stYellow.Render(ref.Mark+" only on origin, not tracked here"))
 	} else {
-		l = append(l, stDim.Render("target  ")+" "+stYellow.Render("no bookmark target-"+host+" yet"))
+		l = append(l, stDim.Render("target  ")+" "+stYellow.Render("no bookmark "+ref.Mark+" yet"))
 	}
 
 	p, probed := m.probes[host]
@@ -368,7 +368,7 @@ func (m *model) infoLines(host string) []string {
 // hints explain in plain words what is off with a host and which key fixes it.
 func (m *model) hints(host string, ref *HostRef, p Probe, probed bool) []string {
 	var hints []string
-	bm := targetPrefix + host
+	bm := ref.Mark
 	switch {
 	case !ref.HasMark && ref.Target.Origin != "":
 		hints = append(hints, "The bookmark "+bm+" exists on origin but is not tracked in the repository "+

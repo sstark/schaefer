@@ -25,9 +25,9 @@ func testModel() *model {
 	m.repo = &RepoState{
 		Main: main,
 		Hosts: map[string]*HostRef{
-			"ok":   {HasMark: true, Target: main},
-			"late": {HasMark: true, Target: Bookmark{Local: Commit{ID: idTarget}, Origin: idTarget}, Missing: behind},
-			"work": {HasMark: true, Target: Bookmark{Local: Commit{ID: idTarget}, Origin: idTarget}, Missing: behind},
+			"ok":   {Mark: "target-ok", HasMark: true, Target: main},
+			"late": {Mark: "target-late", HasMark: true, Target: Bookmark{Local: Commit{ID: idTarget}, Origin: idTarget}, Missing: behind},
+			"work": {Mark: "target-work", HasMark: true, Target: Bookmark{Local: Commit{ID: idTarget}, Origin: idTarget}, Missing: behind},
 		},
 	}
 	m.hosts = hostList(m.repo, m.local)

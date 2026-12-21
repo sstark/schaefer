@@ -30,8 +30,9 @@ func (b Bookmark) Pushed() bool { return b.Local.ID == b.Origin }
 
 // HostRef is what the local repository knows about a host.
 type HostRef struct {
+	Mark    string // name of the host's target bookmark: <prefix><host>
 	Target  Bookmark
-	HasMark bool     // a local target-<host> bookmark exists
+	HasMark bool     // a local target bookmark exists
 	Missing []Commit // target..main: commits the host has not got yet
 	Ahead   int      // main..target: commits on target that main lacks
 }
@@ -46,8 +47,6 @@ type RepoState struct {
 	Heads    int      // non-empty visible heads
 	Loaded   time.Time
 }
-
-const targetPrefix = "target-"
 
 func jj(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "jj", append([]string{"--no-pager", "--color=never"}, args...)...)
@@ -91,7 +90,8 @@ func hostFiles(dir string) []string {
 	return hosts
 }
 
-func loadRepo(dir string) (*RepoState, error) {
+// loadRepo reads the local repository; prefix is the target bookmarks' prefix.
+func loadRepo(dir, prefix string) (*RepoState, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	st := &RepoState{Hosts: map[string]*HostRef{}, Loaded: time.Now()}
@@ -125,10 +125,10 @@ func loadRepo(dir string) (*RepoState, error) {
 		switch {
 		case name == "main":
 			b = &st.Main
-		case strings.HasPrefix(name, targetPrefix):
-			host := strings.TrimPrefix(name, targetPrefix)
+		case strings.HasPrefix(name, prefix) && name != prefix:
+			host := strings.TrimPrefix(name, prefix)
 			if st.Hosts[host] == nil {
-				st.Hosts[host] = &HostRef{}
+				st.Hosts[host] = &HostRef{Mark: name}
 			}
 			// Only a local bookmark can be used in revsets: one that is
 			// only on origin (untracked, as after a fresh clone) is not.
@@ -150,15 +150,15 @@ func loadRepo(dir string) (*RepoState, error) {
 
 	for _, h := range hostFiles(dir) {
 		if st.Hosts[h] == nil {
-			st.Hosts[h] = &HostRef{}
+			st.Hosts[h] = &HostRef{Mark: prefix + h}
 		}
 	}
 
-	for host, ref := range st.Hosts {
+	for _, ref := range st.Hosts {
 		if !ref.HasMark {
 			continue
 		}
-		bm := targetPrefix + host
+		bm := ref.Mark
 		out, err := jj(ctx, dir, append(ro, "log", "--no-graph", "-r", bm+"..main", "-T", commitTemplate)...)
 		if err != nil {
 			return nil, err

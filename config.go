@@ -2,9 +2,11 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -30,9 +32,16 @@ type Config struct {
 	// host can reach origin with the local key.
 	ForwardAgent bool `toml:"forward_agent"`
 	// Minutes between automatic host probes; 0 disables them.
-	ProbeInterval int                   `toml:"probe_interval"`
-	Hosts         map[string]HostConfig `toml:"hosts"`
+	ProbeInterval int `toml:"probe_interval"`
+	// Prefix of the per-host bookmarks: <prefix><host> marks what the host
+	// was last switched to.
+	TargetPrefix string                `toml:"target_prefix"`
+	Hosts        map[string]HostConfig `toml:"hosts"`
 }
+
+// A prefix is used unquoted in revsets and shell scripts, so it is kept to
+// characters that are safe in both.
+var prefixRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 
 func configPath() string {
 	dir := os.Getenv("XDG_CONFIG_HOME")
@@ -49,9 +58,13 @@ func loadConfig(path string) (Config, error) {
 		ConnectTimeout: 5,
 		ForwardAgent:   true,
 		ProbeInterval:  5,
+		TargetPrefix:   "target-",
 	}
 	if _, err := toml.DecodeFile(path, &cfg); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return cfg, err
+	}
+	if !prefixRe.MatchString(cfg.TargetPrefix) {
+		return cfg, fmt.Errorf("%s: target_prefix %q: use letters, digits and . _ / - (not first)", path, cfg.TargetPrefix)
 	}
 	cfg.Repo = expandHome(cfg.Repo)
 	if cfg.Hosts == nil {

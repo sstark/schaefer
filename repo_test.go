@@ -66,7 +66,7 @@ func newHostClone(t *testing.T) string {
 func TestLoadRepoNewHostWithoutBookmarks(t *testing.T) {
 	dir := newHostClone(t)
 
-	st, err := loadRepo(dir)
+	st, err := loadRepo(dir, "target-")
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestLoadRepoTrackedBookmark(t *testing.T) {
 	dir := newHostClone(t)
 	run(t, dir, "jj", "bookmark", "track", "target-old@origin")
 
-	st, err := loadRepo(dir)
+	st, err := loadRepo(dir, "target-")
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -182,7 +182,7 @@ func herdClone(t *testing.T) string {
 
 func TestLoadRepoStates(t *testing.T) {
 	dir := herdClone(t)
-	st, err := loadRepo(dir)
+	st, err := loadRepo(dir, "target-")
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -235,7 +235,7 @@ func TestLoadRepoLocalChanges(t *testing.T) {
 	run(t, dir, "jj", "bookmark", "create", "target-fresh", "-r", "main")
 	writeFile(t, dir, "new", "x\n")
 
-	st, err := loadRepo(dir)
+	st, err := loadRepo(dir, "target-")
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestLoadRepoConflict(t *testing.T) {
 	run(t, dir, "jj", "new", "target-div")
 	writeFile(t, dir, "f", "other\n")
 	run(t, dir, "jj", "new", "@", "main")
-	st, err := loadRepo(dir)
+	st, err := loadRepo(dir, "target-")
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -276,8 +276,36 @@ func TestLoadRepoConflict(t *testing.T) {
 
 func TestLoadRepoNotARepo(t *testing.T) {
 	isolateJJ(t)
-	if _, err := loadRepo(t.TempDir()); err == nil {
+	if _, err := loadRepo(t.TempDir(), "target-"); err == nil {
 		t.Errorf("loadRepo outside a repository: no error")
+	}
+}
+
+func TestLoadRepoCustomPrefix(t *testing.T) {
+	dir := herdClone(t)
+	run(t, dir, "jj", "bookmark", "create", "deployed-sync", "-r", "main")
+
+	st, err := loadRepo(dir, "deployed-")
+	if err != nil {
+		t.Fatalf("loadRepo: %v", err)
+	}
+	// target-* are ordinary bookmarks now; the hosts come from deployed-sync
+	// and hosts/*.nix
+	if got, want := hostList(st, ""), []string{"behind", "div", "fresh", "sync"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("hosts = %v, want %v", got, want)
+	}
+	sync := st.Hosts["sync"]
+	if !sync.HasMark || sync.Mark != "deployed-sync" || len(sync.Missing) != 0 || sync.Target.Origin != "" {
+		t.Errorf("sync: %+v", sync)
+	}
+	behind := st.Hosts["behind"]
+	if behind.HasMark || behind.Mark != "deployed-behind" {
+		t.Errorf("behind: %+v", behind)
+	}
+	m := &model{repo: st}
+	hint := strings.Join(m.hints("behind", behind, Probe{}, false), "\n")
+	if !strings.Contains(hint, "jj bookmark create deployed-behind -r main") {
+		t.Errorf("hint does not use the prefix:\n%s", hint)
 	}
 }
 
@@ -334,7 +362,7 @@ func TestProbeLocal(t *testing.T) {
 func TestRunJobLocal(t *testing.T) {
 	collect := func(script string) ([]string, error) {
 		events := make(chan any, 100)
-		tg := Target{Name: "me", Local: true, Repo: t.TempDir()}
+		tg := Target{Name: "me", Local: true, Repo: t.TempDir(), Mark: "deployed-me"}
 		go runJob(t.Context(), 1, tg, script, events)
 		var lines []string
 		for ev := range events {
@@ -348,11 +376,12 @@ func TestRunJobLocal(t *testing.T) {
 		return nil, nil
 	}
 
-	lines, err := collect("cd \"$R\"\necho one\nprintf '10%%\\r100%%\\n'\necho err >&2\n")
+	lines, err := collect("cd \"$R\"\necho one\nprintf '10%%\\r100%%\\n'\necho err >&2\nsh -c 'echo \"$SCHAEFER_TARGET\"'\n")
 	if err != nil {
 		t.Errorf("job failed: %v", err)
 	}
-	if want := []string{"one", "100%", "err"}; !reflect.DeepEqual(lines, want) {
+	// SCHAEFER_TARGET is exported, so task (a child process) sees it
+	if want := []string{"one", "100%", "err", "deployed-me"}; !reflect.DeepEqual(lines, want) {
 		t.Errorf("lines = %q, want %q", lines, want)
 	}
 

@@ -38,7 +38,8 @@ to follow it:
   that marks the commit the host was last switched to. It lags behind
   `main` until the host is deployed. `<host>` is the short host name
   (`hostname -s`) and also the ssh destination unless configured otherwise.
-  Hosts without a bookmark are picked up from `hosts/<host>.nix`.
+  Hosts without a bookmark are picked up from `hosts/<host>.nix`. The
+  prefix `target-` can be changed with `target_prefix` in the config.
 - **A Taskfile does the work.** schaefer itself only reads state; every
   action runs a [Task](https://taskfile.dev) target in the repository on
   the host, so the Taskfile decides what actually happens. It needs these
@@ -48,13 +49,15 @@ to follow it:
   | ---------------- | ------------------ |
   | `fetch`          | `jj git fetch` |
   | `pull`           | fetch, then `jj new` on the single non-empty head |
-  | `bookmarks-sync` | move `main` and `target-<host>` to the current commit, then `jj new` |
+  | `bookmarks-sync` | move `main` and `target-<host>` (`$SCHAEFER_TARGET`) to the current commit, then `jj new` |
   | `switch`         | build and activate the home-manager generation, e.g. `nh home switch .` |
   | `push`           | `jj git push` the bookmarks |
   | `commit`         | `jj commit`, opening the editor |
 
   [`Taskfile.example.yml`](Taskfile.example.yml) implements all of them
-  (and a few more for use by hand). For a new host, create its bookmark
+  (and a few more for use by hand). Every job gets the host's target
+  bookmark as `$SCHAEFER_TARGET`, so the Taskfile follows `target_prefix`;
+  the example falls back to `target-<host>` when run by hand. For a new host, create its bookmark
   once with `jj bookmark create target-<host> -r main`, since
   `bookmarks-sync` only moves existing bookmarks.
 

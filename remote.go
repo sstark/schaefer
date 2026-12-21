@@ -59,12 +59,14 @@ type Target struct {
 	SSH     string
 	Repo    string // shell expression for the repository path
 	Timeout int
-	Agent   bool // forward the ssh agent
+	Agent   bool   // forward the ssh agent
+	Mark    string // the host's target bookmark, passed to its jobs
 }
 
 func newTarget(cfg Config, name, local string) Target {
 	hc := cfg.host(name)
-	t := Target{Name: name, Local: name == local, SSH: hc.SSH, Timeout: cfg.ConnectTimeout, Agent: cfg.ForwardAgent}
+	t := Target{Name: name, Local: name == local, SSH: hc.SSH, Timeout: cfg.ConnectTimeout, Agent: cfg.ForwardAgent,
+		Mark: cfg.TargetPrefix + name}
 	switch {
 	case t.Local:
 		t.Repo = cfg.Repo
@@ -79,8 +81,10 @@ func newTarget(cfg Config, name, local string) Target {
 	return t
 }
 
+// script prefixes body with the PATH setup, R (the repository) and
+// SCHAEFER_TARGET (the host's target bookmark, for the Taskfile).
 func (t Target) script(body string) string {
-	return prelude + fmt.Sprintf("R=\"%s\"\n", t.Repo) + body
+	return prelude + fmt.Sprintf("R=\"%s\"\nexport SCHAEFER_TARGET=\"%s\"\n", t.Repo, t.Mark) + body
 }
 
 // command returns a command that reads a POSIX shell script on stdin and runs

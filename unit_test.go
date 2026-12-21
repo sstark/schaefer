@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -82,7 +83,7 @@ func TestLoadConfig(t *testing.T) {
 		t.Fatalf("missing config: %v", err)
 	}
 	if cfg.Repo != filepath.Join(home, "git/hm") || cfg.ConnectTimeout != 5 || !cfg.ForwardAgent ||
-		cfg.ProbeInterval != 5 || cfg.Hosts == nil {
+		cfg.ProbeInterval != 5 || cfg.TargetPrefix != "target-" || cfg.Hosts == nil {
 		t.Errorf("defaults: %+v", cfg)
 	}
 
@@ -91,6 +92,7 @@ func TestLoadConfig(t *testing.T) {
 repo = "~/src/hm"
 connect_timeout = 2
 forward_agent = false
+target_prefix = "deployed/"
 [hosts.work]
 ssh = "me@work.example"
 repo = "/srv/hm"
@@ -100,7 +102,8 @@ disabled = true
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Repo != filepath.Join(home, "src/hm") || cfg.ConnectTimeout != 2 || cfg.ForwardAgent || cfg.ProbeInterval != 5 {
+	if cfg.Repo != filepath.Join(home, "src/hm") || cfg.ConnectTimeout != 2 || cfg.ForwardAgent || cfg.ProbeInterval != 5 ||
+		cfg.TargetPrefix != "deployed/" {
 		t.Errorf("overrides: %+v", cfg)
 	}
 	if h := cfg.host("work"); h != (HostConfig{SSH: "me@work.example", Repo: "/srv/hm", Disabled: true}) {
@@ -113,6 +116,20 @@ disabled = true
 	os.WriteFile(p, []byte("repo = \n"), 0o644)
 	if _, err := loadConfig(p); err == nil {
 		t.Errorf("broken config: no error")
+	}
+
+	// the prefix goes unquoted into revsets and scripts
+	for _, bad := range []string{"", "-x", "a b", "t'", `t"`, "t$x", "a|b", "x@"} {
+		os.WriteFile(p, []byte(fmt.Sprintf("target_prefix = %q\n", bad)), 0o644)
+		if _, err := loadConfig(p); err == nil || !strings.Contains(err.Error(), "target_prefix") {
+			t.Errorf("target_prefix %q: err = %v", bad, err)
+		}
+	}
+	for _, good := range []string{"target-", "deployed/", "hm.", "t"} {
+		os.WriteFile(p, []byte(fmt.Sprintf("target_prefix = %q\n", good)), 0o644)
+		if cfg, err := loadConfig(p); err != nil || cfg.TargetPrefix != good {
+			t.Errorf("target_prefix %q: %v, %q", good, err, cfg.TargetPrefix)
+		}
 	}
 }
 
@@ -136,6 +153,7 @@ func TestNewTarget(t *testing.T) {
 		Repo:           "/local/hm",
 		ConnectTimeout: 3,
 		ForwardAgent:   true,
+		TargetPrefix:   "deployed-",
 		Hosts: map[string]HostConfig{
 			"srv": {SSH: "root@srv", Repo: "~/etc/hm"},
 			"abs": {Repo: "/opt/hm"},
@@ -145,10 +163,10 @@ func TestNewTarget(t *testing.T) {
 		name string
 		want Target
 	}{
-		{"me", Target{Name: "me", Local: true, SSH: "me", Repo: "/local/hm", Timeout: 3, Agent: true}},
-		{"srv", Target{Name: "srv", SSH: "root@srv", Repo: "$HOME/etc/hm", Timeout: 3, Agent: true}},
-		{"abs", Target{Name: "abs", SSH: "abs", Repo: "/opt/hm", Timeout: 3, Agent: true}},
-		{"plain", Target{Name: "plain", SSH: "plain", Repo: "$HOME/git/hm", Timeout: 3, Agent: true}},
+		{"me", Target{Name: "me", Local: true, SSH: "me", Repo: "/local/hm", Timeout: 3, Agent: true, Mark: "deployed-me"}},
+		{"srv", Target{Name: "srv", SSH: "root@srv", Repo: "$HOME/etc/hm", Timeout: 3, Agent: true, Mark: "deployed-srv"}},
+		{"abs", Target{Name: "abs", SSH: "abs", Repo: "/opt/hm", Timeout: 3, Agent: true, Mark: "deployed-abs"}},
+		{"plain", Target{Name: "plain", SSH: "plain", Repo: "$HOME/git/hm", Timeout: 3, Agent: true, Mark: "deployed-plain"}},
 	} {
 		if got := newTarget(cfg, c.name, "me"); got != c.want {
 			t.Errorf("newTarget(%s) = %+v, want %+v", c.name, got, c.want)

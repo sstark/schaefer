@@ -38,6 +38,7 @@ in
           connect_timeout = 5;
           forward_agent = true;
           probe_interval = 5;
+          target_prefix = "target-";
           hosts = {
             workbox.disabled = true;
             laptop = {

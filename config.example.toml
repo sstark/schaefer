@@ -13,6 +13,10 @@ forward_agent = true
 # Minutes between automatic probes of all hosts; 0 = only on start and `r`.
 probe_interval = 5
 
+# Prefix of the per-host bookmarks: <prefix><host> marks the commit a host
+# was last switched to. Jobs get the full name as $SCHAEFER_TARGET.
+target_prefix = "target-"
+
 # Hosts come from the target-<host> bookmarks and hosts/<host>.nix.
 # Override how to reach one, or keep schaefer from contacting it at all.
 [hosts.workbox]

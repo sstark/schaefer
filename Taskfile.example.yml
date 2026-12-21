@@ -10,6 +10,9 @@ version: '3'
 vars:
   HOSTNAME:
     sh: hostname -s
+  # This host's target bookmark: schaefer passes it to its jobs (see
+  # target_prefix in its config); run by hand, target-<host>.
+  TARGET: '{{.SCHAEFER_TARGET | default (print "target-" .HOSTNAME)}}'
 
 tasks:
   switch:
@@ -84,6 +87,6 @@ tasks:
         msg: "The working copy has changes, commit first"
     cmds:
       # @ is the empty change on top after pull/commit; its parent is what
-      # gets deployed, so that is where main and target-<host> go.
-      - jj bookmark move main target-{{.HOSTNAME}} --to 'first_parent(latest(all()))'
-      - jj new target-{{.HOSTNAME}}
+      # gets deployed, so that is where main and the target bookmark go.
+      - jj bookmark move main {{.TARGET}} --to 'first_parent(latest(all()))'
+      - jj new {{.TARGET}}
