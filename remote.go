@@ -73,7 +73,7 @@ func newTarget(cfg Config, name, local string) Target {
 	case hc.Repo != "":
 		t.Repo = hc.Repo
 	default:
-		t.Repo = "~/git/hm"
+		t.Repo = homeRelative(cfg.Repo)
 	}
 	if t.Repo == "~" || strings.HasPrefix(t.Repo, "~/") {
 		t.Repo = "$HOME" + strings.TrimPrefix(t.Repo, "~")
@@ -83,6 +83,22 @@ func newTarget(cfg Config, name, local string) Target {
 
 // script prefixes body with the PATH setup, R (the repository) and
 // SCHAEFER_TARGET (the host's target bookmark, for the Taskfile).
+// homeRelative turns a path under the local home back into ~/…, so that on
+// another host it means the same place in that host's home.
+func homeRelative(p string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" || home == "/" {
+		return p
+	}
+	if p == home {
+		return "~"
+	}
+	if rel, ok := strings.CutPrefix(p, home+"/"); ok {
+		return "~/" + rel
+	}
+	return p
+}
+
 func (t Target) script(body string) string {
 	return prelude + fmt.Sprintf("R=\"%s\"\nexport SCHAEFER_TARGET=\"%s\"\n", t.Repo, t.Mark) + body
 }

@@ -27,10 +27,12 @@ machine or over ssh, for one host or all marked hosts at once.
 schaefer is built around one particular workflow and expects the repository
 to follow it:
 
-- **Same path everywhere.** The repository is checked out at the same path
-  on every host, `~/git/hm` by default. A different local path can be set
-  with `repo` in the config (or `-repo`), and a host whose checkout lives
-  elsewhere with `[hosts.<name>] repo = "…"`.
+- **A checkout on every host.** Every host has its own checkout of the
+  repository, at `~/git/hm` unless configured otherwise: `repo` in the
+  config (or `-repo`) sets the path for all hosts, and
+  `[hosts.<name>] repo = "…"` overrides it for one. A path under your home
+  directory means the same place under each host's home, so `~/src/hm`
+  works for a Linux and a macOS host alike.
 - **jj.** The repository is a [jj](https://jj-vcs.github.io/jj/) repository
   (colocated with git is fine) with `main` as trunk and a git remote
   `origin` that all hosts push to and fetch from.

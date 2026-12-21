@@ -166,11 +166,49 @@ func TestNewTarget(t *testing.T) {
 		{"me", Target{Name: "me", Local: true, SSH: "me", Repo: "/local/hm", Timeout: 3, Agent: true, Mark: "deployed-me"}},
 		{"srv", Target{Name: "srv", SSH: "root@srv", Repo: "$HOME/etc/hm", Timeout: 3, Agent: true, Mark: "deployed-srv"}},
 		{"abs", Target{Name: "abs", SSH: "abs", Repo: "/opt/hm", Timeout: 3, Agent: true, Mark: "deployed-abs"}},
-		{"plain", Target{Name: "plain", SSH: "plain", Repo: "$HOME/git/hm", Timeout: 3, Agent: true, Mark: "deployed-plain"}},
+		{"plain", Target{Name: "plain", SSH: "plain", Repo: "/local/hm", Timeout: 3, Agent: true, Mark: "deployed-plain"}},
 	} {
 		if got := newTarget(cfg, c.name, "me"); got != c.want {
 			t.Errorf("newTarget(%s) = %+v, want %+v", c.name, got, c.want)
 		}
+	}
+}
+
+// The top-level repo is the default for every host; under the local home it
+// means the same place under the host's home.
+func TestNewTargetDefaultRepo(t *testing.T) {
+	t.Setenv("HOME", "/home/me")
+	for _, c := range []struct{ repo, local, remote string }{
+		{"/home/me/git/hm", "/home/me/git/hm", "$HOME/git/hm"},
+		{"/home/me/src/hm", "/home/me/src/hm", "$HOME/src/hm"},
+		{"/home/me", "/home/me", "$HOME"},
+		{"/home/meta/hm", "/home/meta/hm", "/home/meta/hm"}, // not under /home/me
+		{"/srv/hm", "/srv/hm", "/srv/hm"},
+	} {
+		cfg := Config{Repo: c.repo, Hosts: map[string]HostConfig{"own": {Repo: "~/other"}}}
+		if got := newTarget(cfg, "me", "me").Repo; got != c.local {
+			t.Errorf("repo %s: local %q, want %q", c.repo, got, c.local)
+		}
+		if got := newTarget(cfg, "srv", "me").Repo; got != c.remote {
+			t.Errorf("repo %s: remote %q, want %q", c.repo, got, c.remote)
+		}
+		if got := newTarget(cfg, "own", "me").Repo; got != "$HOME/other" {
+			t.Errorf("repo %s: host with its own repo got %q", c.repo, got)
+		}
+	}
+
+	// end to end: ~ in the config file comes back as $HOME on other hosts
+	p := filepath.Join(t.TempDir(), "config.toml")
+	os.WriteFile(p, []byte(`repo = "~/src/hm"`+"\n"), 0o644)
+	cfg, err := loadConfig(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Repo != "/home/me/src/hm" {
+		t.Errorf("local repo = %q", cfg.Repo)
+	}
+	if got := newTarget(cfg, "srv", "me").Repo; got != "$HOME/src/hm" {
+		t.Errorf("remote repo = %q, want $HOME/src/hm", got)
 	}
 }
 

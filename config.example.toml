@@ -1,6 +1,8 @@
 # ~/.config/schaefer/config.toml — everything is optional.
 
-# Local home-manager repository.
+# The home-manager repository on this machine, and on the other hosts unless
+# [hosts.<name>] repo says otherwise. A path under your home means the same
+# place under each host's home.
 repo = "~/git/hm"
 
 # Seconds until ssh gives up connecting to a host.

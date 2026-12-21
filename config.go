@@ -16,7 +16,7 @@ import (
 type HostConfig struct {
 	// SSH destination; defaults to the host name.
 	SSH string `toml:"ssh"`
-	// Repository path on that host; defaults to ~/git/hm.
+	// Repository path on that host; defaults to the top-level repo.
 	Repo string `toml:"repo"`
 	// Disabled hosts are listed but never contacted.
 	Disabled bool `toml:"disabled"`
@@ -24,7 +24,8 @@ type HostConfig struct {
 
 // Config is read from $XDG_CONFIG_HOME/schaefer/config.toml (optional).
 type Config struct {
-	// Local repository path; defaults to ~/git/hm.
+	// Repository path on this machine, and the default for other hosts
+	// (relative to their home if it is under the local one); ~/git/hm.
 	Repo string `toml:"repo"`
 	// Seconds until ssh gives up connecting.
 	ConnectTimeout int `toml:"connect_timeout"`
