@@ -14,6 +14,43 @@ glance, and the Taskfile tasks one key away, locally or over ssh.
   ● buildbox       ✓ main          main            clean  5    2h ago
 ```
 
+## Assumptions
+
+schaefer is built around one particular workflow and expects the repository
+to follow it:
+
+- **Same path everywhere.** The repository is checked out at the same path
+  on every host, `~/git/hm` by default. A different local path can be set
+  with `repo` in the config (or `-repo`), and a host whose checkout lives
+  elsewhere with `[hosts.<name>] repo = "…"`.
+- **jj.** The repository is a [jj](https://jj-vcs.github.io/jj/) repository
+  (colocated with git is fine) with `main` as trunk and a git remote
+  `origin` that all hosts push to and fetch from.
+- **`target-<host>` bookmarks.** Every host has a bookmark `target-<host>`
+  that marks the commit the host was last switched to. It lags behind
+  `main` until the host is deployed. `<host>` is the short host name
+  (`hostname -s`) and also the ssh destination unless configured otherwise.
+  Hosts without a bookmark are picked up from `hosts/<host>.nix`.
+- **A Taskfile does the work.** schaefer itself only reads state; every
+  action runs a [Task](https://taskfile.dev) target in the repository on
+  the host, so the Taskfile decides what actually happens. It needs these
+  tasks:
+
+  | Task             | Expected behaviour |
+  | ---------------- | ------------------ |
+  | `fetch`          | `jj git fetch` |
+  | `pull`           | fetch, then `jj new` on the single non-empty head |
+  | `bookmarks-sync` | move `main` and `target-<host>` to the current commit, then `jj new` |
+  | `switch`         | build and activate the home-manager generation, e.g. `nh home switch .` |
+  | `push`           | `jj git push` the bookmarks |
+  | `commit`         | `jj commit`, opening the editor |
+
+- **Hosts.** `jj`, `task` and home-manager are installed through nix on
+  every host (schaefer adds `~/.nix-profile/bin` and friends to `PATH`,
+  since non-login ssh sessions often lack them), and they are reachable by
+  ssh with key authentication. Git on the hosts reaches `origin` through
+  the forwarded local ssh agent.
+
 ## Columns
 
 | Column   | Meaning |
