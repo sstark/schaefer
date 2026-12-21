@@ -45,6 +45,11 @@ to follow it:
   | `push`           | `jj git push` the bookmarks |
   | `commit`         | `jj commit`, opening the editor |
 
+  [`Taskfile.example.yml`](Taskfile.example.yml) implements all of them
+  (and a few more for use by hand). For a new host, create its bookmark
+  once with `jj bookmark create target-<host> -r main`, since
+  `bookmarks-sync` only moves existing bookmarks.
+
 - **Hosts.** `jj`, `task` and home-manager are installed through nix on
   every host (schaefer adds `~/.nix-profile/bin` and friends to `PATH`,
   since non-login ssh sessions often lack them), and they are reachable by

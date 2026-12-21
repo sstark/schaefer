@@ -1,0 +1,89 @@
+# Example Taskfile.yml for a home-manager flake repository managed with jj,
+# in the shape schaefer expects (see README, "Assumptions"). Copy it to the
+# root of the repository as Taskfile.yml and adapt it. https://taskfile.dev
+#
+# schaefer runs: fetch, pull, bookmarks-sync, switch, push, commit.
+# The rest is for use by hand.
+
+version: '3'
+
+vars:
+  HOSTNAME:
+    sh: hostname -s
+
+tasks:
+  switch:
+    desc: "Build and activate a new home-manager generation from the checkout"
+    cmds:
+      - NIX_CONFIG="extra-experimental-features = nix-command flakes" nh home switch . -b hm-bak
+
+  update-switch:
+    desc: "Update all flake inputs, then switch"
+    cmds:
+      - nh home switch . -u -b hm-bak --show-activation-logs
+
+  show:
+    desc: "Show the current changes"
+    cmds:
+      - jj show
+
+  commit:
+    desc: "Commit the current changes (opens the editor)"
+    cmds:
+      - jj commit
+
+  fetch:
+    desc: "Fetch the latest changes from origin"
+    cmds:
+      - jj git fetch
+      - task: heads
+
+  catchup:
+    desc: "Start a new change on the only non-empty head"
+    preconditions:
+      - sh: jj show -r 'exactly(visible_heads() & ~empty(), 1)'
+        msg: "There is more than one non-empty head: merge or rebase first"
+    cmds:
+      - jj new -r 'exactly(visible_heads() & ~empty(), 1)'
+
+  pull:
+    desc: "Fetch, then catch up"
+    cmds:
+      - task: fetch
+      - task: catchup
+
+  heads:
+    desc: "Show the loose ends (heads)"
+    cmds:
+      - jj log -r 'heads(all())'
+
+  push:
+    desc: "Push all bookmarks to origin"
+    cmds:
+      - jj git push --all
+
+  clean:
+    desc: "Delete old home-manager generations"
+    cmds:
+      - nix-sweep cleanout home --remove-older 7d --keep-min 5
+
+  update:
+    desc: "Update a single flake input: task update -- nixpkgs"
+    cmds:
+      - nix flake update {{.CLI_ARGS}}
+
+  flake-update:
+    desc: "Update all flake inputs (tends to rebuild a lot)"
+    cmds:
+      - nix flake update
+
+  bookmarks-sync:
+    desc: "Move main and this host's target bookmark to the current commit"
+    preconditions:
+      - sh: test -z "$(jj log --no-graph -r @ -T 'if(empty, "", "dirty")')"
+        msg: "The working copy has changes, commit first"
+    cmds:
+      # @ is the empty change on top after pull/commit; its parent is what
+      # gets deployed, so that is where main and target-<host> go.
+      - jj bookmark move main target-{{.HOSTNAME}} --to 'first_parent(latest(all()))'
+      - jj new target-{{.HOSTNAME}}
