@@ -114,3 +114,8 @@ from here (work machines) can be `disabled`.
 go build          # or
 nix build         # or nix run
 ```
+
+## Credits
+
+The sleeping cat that shows up when a host is fully in sync is ASCII art by
+Felix Lee.

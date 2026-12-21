@@ -72,6 +72,18 @@ func pad(s string, w int) string {
 }
 
 // health is the one-glyph summary in front of each host.
+// inSync is true when nothing is left to do on a host: its target bookmark is
+// main and pushed, and its checkout is clean and has nothing beyond main.
+func (m *model) inSync(host string) bool {
+	ref := m.repo.Hosts[host]
+	p, probed := m.probes[host]
+	return ref != nil && ref.HasMark && len(ref.Missing) == 0 && ref.Ahead == 0 && ref.Target.Pushed() &&
+		probed && p.Done && p.Err == "" && p.HasRepo && !p.Dirty && !p.Conflict &&
+		(p.Parent == ref.Target.Local.ID || p.Parent == m.repo.Main.Local.ID) && p.Rel.Ahead == 0
+}
+
+// health is the one-glyph summary in front of each host. Green exactly when
+// the info pane shows the sleeping cat.
 func (m *model) health(host string) string {
 	ref := m.repo.Hosts[host]
 	p, probed := m.probes[host]
@@ -80,14 +92,12 @@ func (m *model) health(host string) string {
 		return stDim.Render("○")
 	case probed && p.Err != "", probed && p.Conflict, ref.Ahead > 0:
 		return stRed.Render("●")
-	case !ref.HasMark, len(ref.Missing) > 0, !ref.Target.Pushed(), probed && p.Dirty:
-		return stYellow.Render("●")
-	case probed && p.Parent != "" && p.Parent != ref.Target.Local.ID && p.Parent != m.repo.Main.Local.ID:
-		return stYellow.Render("●")
+	case m.inSync(host):
+		return stGreen.Render("●")
 	case !probed || !p.Done:
 		return stDim.Render("●")
 	}
-	return stGreen.Render("●")
+	return stYellow.Render("●")
 }
 
 func (m *model) targetCell(ref *HostRef) string {
@@ -327,6 +337,15 @@ func (m *model) infoLines(host string) []string {
 		l = append(l, m.wrapHint(h)...)
 	}
 
+	if m.inSync(host) {
+		l = append(l, "")
+		for _, a := range sleepingCat {
+			l = append(l, "  "+stGreen.Render(a))
+		}
+		l = append(l, "", stDim.Render(fmt.Sprintf("  %s is up to date with main · %s · switched %s",
+			host, short(m.repo.Main.Local.ID), ago(p.Switched))))
+	}
+
 	// Two lists that must not be confused: work on the host that main lacks
 	// (cyan, +), and main's commits the host lacks (yellow, −).
 	if probed && p.Err == "" && len(p.Rel.New) > 0 {
@@ -403,6 +422,15 @@ func (m *model) wrapHint(h string) []string {
 		lines[i] = lead + strings.TrimRight(lines[i], " ")
 	}
 	return lines
+}
+
+// sleepingCat is shown when a host has nothing left to do.
+// ASCII art by Felix Lee.
+var sleepingCat = []string{
+	"  |\\      _,,,---,,_",
+	"  /,`.-'`'    -.  ;-;;,_",
+	" |,4-  ) )-,_..;\\ (  `'-'",
+	"'---''(_/--'  `-'\\_)     all in sync",
 }
 
 func commitLines(cs []Commit, gutter string) []string {
