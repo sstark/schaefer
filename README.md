@@ -87,7 +87,7 @@ its last job.
 | --------- | ------ |
 | `d`       | deploy: `task pull` → `bookmarks-sync` → `switch` → `push` |
 | `p` `b` `s` `P` `f` | `task pull` / `bookmarks-sync` / `switch` / `push` / `fetch` |
-| `space`   | mark a host; actions run on all marked hosts in parallel |
+| `space`   | mark a host; actions run on all marked hosts in parallel, and the marks stay until `esc` |
 | `a`       | mark all hosts that are behind main |
 | `c`       | `task commit` on the host (opens the editor) |
 | `o`       | shell in the repository on the host |

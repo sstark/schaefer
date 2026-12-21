@@ -279,7 +279,7 @@ func (m *model) start(a Action, hosts []string) tea.Cmd {
 	if len(skipped) > 0 {
 		m.setStatus(true, "%s: skipped %s (busy or disabled)", a.Name, strings.Join(skipped, ", "))
 	}
-	clear(m.marked)
+	// Marks stay, so the next action can go to the same hosts; esc clears them.
 	return m.spinCmd()
 }
 
