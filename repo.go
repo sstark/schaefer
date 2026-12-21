@@ -76,22 +76,36 @@ func parseCommits(out string) []Commit {
 	return cs
 }
 
-// hostFiles lists hosts/<name>.nix in the repository, as hosts that may not
-// have a target bookmark yet.
-func hostFiles(dir string) []string {
-	matches, _ := filepath.Glob(filepath.Join(dir, "hosts", "*.nix"))
+// hostFiles lists the host names that files matching pattern (see
+// Config.HostFiles) give in the repository, as hosts that may not have a
+// target bookmark yet.
+func hostFiles(dir, pattern string) []string {
+	before, after, ok := strings.Cut(pattern, "*")
+	if !ok {
+		return nil
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(pattern)))
 	var hosts []string
 	for _, m := range matches {
-		name := strings.TrimSuffix(filepath.Base(m), ".nix")
-		if name != "common" && name != "default" {
-			hosts = append(hosts, name)
+		rel, err := filepath.Rel(dir, m)
+		if err != nil {
+			continue
+		}
+		rel = filepath.ToSlash(rel)
+		if name, ok := strings.CutPrefix(rel, before); ok {
+			if name, ok := strings.CutSuffix(name, after); ok && hostNameRe.MatchString(name) {
+				hosts = append(hosts, name)
+			}
 		}
 	}
 	return hosts
 }
 
-// loadRepo reads the local repository; prefix is the target bookmarks' prefix.
-func loadRepo(dir, prefix string) (*RepoState, error) {
+// loadRepo reads the local repository. Hosts are those with a target
+// bookmark, those that host files name and those in the config, less the
+// ignored ones.
+func loadRepo(dir string, cfg Config) (*RepoState, error) {
+	prefix := cfg.TargetPrefix
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	st := &RepoState{Hosts: map[string]*HostRef{}, Loaded: time.Now()}
@@ -148,9 +162,20 @@ func loadRepo(dir, prefix string) (*RepoState, error) {
 		}
 	}
 
-	for _, h := range hostFiles(dir) {
+	more := hostFiles(dir, cfg.HostFiles)
+	for h := range cfg.Hosts {
+		if hostNameRe.MatchString(h) {
+			more = append(more, h)
+		}
+	}
+	for _, h := range more {
 		if st.Hosts[h] == nil {
 			st.Hosts[h] = &HostRef{Mark: prefix + h}
+		}
+	}
+	for h := range st.Hosts {
+		if cfg.ignored(h) {
+			delete(st.Hosts, h)
 		}
 	}
 

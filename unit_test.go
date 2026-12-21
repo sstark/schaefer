@@ -32,16 +32,47 @@ func TestParseCommits(t *testing.T) {
 
 func TestHostFiles(t *testing.T) {
 	dir := t.TempDir()
-	if hs := hostFiles(dir); len(hs) != 0 {
+	if hs := hostFiles(dir, "hosts/*.nix"); len(hs) != 0 {
 		t.Errorf("no hosts dir: got %v", hs)
 	}
-	os.MkdirAll(filepath.Join(dir, "hosts", "sub"), 0o755)
-	for _, f := range []string{"a.nix", "b.nix", "common.nix", "default.nix", "notes.md", "sub/c.nix"} {
-		os.WriteFile(filepath.Join(dir, "hosts", f), nil, 0o644)
+	for _, f := range []string{
+		"hosts/a.nix", "hosts/b.nix", "hosts/common.nix", "hosts/notes.md", "hosts/sub/c.nix",
+		"hosts/bad name.nix", "hosts/-x.nix",
+		"machines/m1/home.nix", "machines/m2/home.nix", "machines/m3/other.nix",
+		"hm-x.nix", "hm-y.nix", "hm-.nix",
+	} {
+		p := filepath.Join(dir, f)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, nil, 0o644)
 	}
-	got := hostFiles(dir)
-	if want := []string{"a", "b"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("hostFiles = %v, want %v", got, want)
+	for _, c := range []struct {
+		pattern string
+		want    []string
+	}{
+		// common is a name like any other here; ignore_hosts drops it later
+		{"hosts/*.nix", []string{"a", "b", "common"}},
+		{"machines/*/home.nix", []string{"m1", "m2"}},
+		{"hm-*.nix", []string{"x", "y"}}, // hm-.nix names no host
+		{"", nil},
+		{"nothing/*.nix", nil},
+	} {
+		got := hostFiles(dir, c.pattern)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("hostFiles(%q) = %v, want %v", c.pattern, got, c.want)
+		}
+	}
+}
+
+func TestCheckHostFiles(t *testing.T) {
+	for _, ok := range []string{"", "hosts/*.nix", "machines/*/home.nix", "*.nix"} {
+		if err := checkHostFiles(ok); err != nil {
+			t.Errorf("checkHostFiles(%q) = %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"hosts/a.nix", "*/*.nix", "hosts/?.nix", "hosts/[ab].nix", "/etc/*.nix", "../*.nix", "a/../../*.nix"} {
+		if err := checkHostFiles(bad); err == nil {
+			t.Errorf("checkHostFiles(%q): no error", bad)
+		}
 	}
 }
 
@@ -83,7 +114,8 @@ func TestLoadConfig(t *testing.T) {
 		t.Fatalf("missing config: %v", err)
 	}
 	if cfg.Repo != filepath.Join(home, "git/hm") || cfg.ConnectTimeout != 5 || !cfg.ForwardAgent ||
-		cfg.ProbeInterval != 5 || cfg.TargetPrefix != "target-" || cfg.Hosts == nil {
+		cfg.ProbeInterval != 5 || cfg.TargetPrefix != "target-" || cfg.HostFiles != "hosts/*.nix" ||
+		!reflect.DeepEqual(cfg.IgnoreHosts, []string{"common", "default"}) || cfg.Hosts == nil {
 		t.Errorf("defaults: %+v", cfg)
 	}
 
@@ -93,6 +125,8 @@ repo = "~/src/hm"
 connect_timeout = 2
 forward_agent = false
 target_prefix = "deployed/"
+host_files = "machines/*/home.nix"
+ignore_hosts = ["base"]
 [hosts.work]
 ssh = "me@work.example"
 repo = "/srv/hm"
@@ -103,7 +137,8 @@ disabled = true
 		t.Fatal(err)
 	}
 	if cfg.Repo != filepath.Join(home, "src/hm") || cfg.ConnectTimeout != 2 || cfg.ForwardAgent || cfg.ProbeInterval != 5 ||
-		cfg.TargetPrefix != "deployed/" {
+		cfg.TargetPrefix != "deployed/" || cfg.HostFiles != "machines/*/home.nix" ||
+		!reflect.DeepEqual(cfg.IgnoreHosts, []string{"base"}) {
 		t.Errorf("overrides: %+v", cfg)
 	}
 	if h := cfg.host("work"); h != (HostConfig{SSH: "me@work.example", Repo: "/srv/hm", Disabled: true}) {
@@ -125,6 +160,16 @@ disabled = true
 			t.Errorf("target_prefix %q: err = %v", bad, err)
 		}
 	}
+	// an empty list replaces the default, and so does an empty host_files
+	os.WriteFile(p, []byte("ignore_hosts = []\nhost_files = \"\"\n"), 0o644)
+	if cfg, err := loadConfig(p); err != nil || len(cfg.IgnoreHosts) != 0 || cfg.HostFiles != "" {
+		t.Errorf("empty ignore_hosts and host_files: %v, %q, %q", err, cfg.IgnoreHosts, cfg.HostFiles)
+	}
+	os.WriteFile(p, []byte("host_files = \"hosts/a.nix\"\n"), 0o644)
+	if _, err := loadConfig(p); err == nil || !strings.Contains(err.Error(), "host_files") {
+		t.Errorf("host_files without *: err = %v", err)
+	}
+
 	for _, good := range []string{"target-", "deployed/", "hm.", "t"} {
 		os.WriteFile(p, []byte(fmt.Sprintf("target_prefix = %q\n", good)), 0o644)
 		if cfg, err := loadConfig(p); err != nil || cfg.TargetPrefix != good {

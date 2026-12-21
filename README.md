@@ -40,8 +40,11 @@ to follow it:
   that marks the commit the host was last switched to. It lags behind
   `main` until the host is deployed. `<host>` is the short host name
   (`hostname -s`) and also the ssh destination unless configured otherwise.
-  Hosts without a bookmark are picked up from `hosts/<host>.nix`. The
-  prefix `target-` can be changed with `target_prefix` in the config.
+  The prefix `target-` can be changed with `target_prefix` in the config.
+  Hosts without a bookmark yet are picked up from files in the repository,
+  `hosts/<host>.nix` by default (`host_files`, e.g. `machines/*/home.nix`,
+  or `""` for none), and from `[hosts.<name>]` in the config.
+  `ignore_hosts` (default `common`, `default`) names what is never a host.
 - **A Taskfile does the work.** schaefer itself only reads state; every
   action runs a [Task](https://taskfile.dev) target in the repository on
   the host, so the Taskfile decides what actually happens. It needs these
@@ -74,7 +77,7 @@ to follow it:
 | Column   | Meaning |
 | -------- | ------- |
 | ●        | green: on main and settled; yellow: something to do; red: unreachable, conflict or diverged |
-| HOST     | from the `target-<host>` bookmarks and `hosts/<host>.nix`; ⌂ marks this machine |
+| HOST     | from the `target-<host>` bookmarks, the host files (`hosts/<host>.nix`) and the config; ⌂ marks this machine |
 | TARGET   | `target-<host>` relative to main: `✓ main` or `−N` commits behind; `⇡` = not pushed; `no bookmark` or `untracked` (only on origin, as after a fresh clone: `jj bookmark track target-<host>@origin`) |
 | CHECKOUT | what `@-` is in the host's own repository: `main`, `target`, `−N` behind main, or `unknown` (commits that never reached origin) |
 | WC       | the host's working copy: clean, dirty, conflict |
@@ -117,8 +120,9 @@ shows the new state.
 
 ## Configuration
 
-Optional, in `~/.config/schaefer/config.toml`; see
-[`config.example.toml`](config.example.toml). Hosts that cannot be reached
+Optional, in `~/.config/schaefer/config.toml`;
+[`config.example.toml`](config.example.toml) lists every setting with its
+default, commented out. Hosts that cannot be reached
 from here (work machines) can be `disabled`.
 
 ## Home Manager
@@ -139,7 +143,7 @@ schaefer.homeManagerModules.default
   programs.schaefer = {
     enable = true;
     settings = {            # written to ~/.config/schaefer/config.toml
-      repo = "~/git/hm";
+      repo = "~/src/hm";    # examples: the default is ~/git/hm
       hosts.workbox.disabled = true;
     };
   };
@@ -147,7 +151,8 @@ schaefer.homeManagerModules.default
 ```
 
 `settings` takes the same keys as
-[`config.example.toml`](config.example.toml); leave it empty to use the
+[`config.example.toml`](config.example.toml), which lists each with its
+default; set only what you want different, or leave it empty to use the
 defaults without writing a config file.
 
 ## Build

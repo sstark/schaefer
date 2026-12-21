@@ -1,29 +1,46 @@
 # ~/.config/schaefer/config.toml — everything is optional.
+#
+# Every setting below is commented out and shows its default: uncomment and
+# change only what you need. The [hosts.<name>] tables at the end are
+# examples, not defaults.
 
 # The home-manager repository on this machine, and on the other hosts unless
 # [hosts.<name>] repo says otherwise. A path under your home means the same
 # place under each host's home.
-repo = "~/git/hm"
+# repo = "~/git/hm"
 
 # Seconds until ssh gives up connecting to a host.
-connect_timeout = 5
+# connect_timeout = 5
 
 # Forward the local ssh agent for jobs and shells, so git on the host reaches
 # origin with the local key.
-forward_agent = true
+# forward_agent = true
 
 # Minutes between automatic probes of all hosts; 0 = only on start and `r`.
-probe_interval = 5
+# probe_interval = 5
 
 # Prefix of the per-host bookmarks: <prefix><host> marks the commit a host
 # was last switched to. Jobs get the full name as $SCHAEFER_TARGET.
-target_prefix = "target-"
+# target_prefix = "target-"
 
-# Hosts come from the target-<host> bookmarks and hosts/<host>.nix.
-# Override how to reach one, or keep schaefer from contacting it at all.
-[hosts.workbox]
-disabled = true
+# Files in the repository that name hosts without a target bookmark yet: a
+# glob relative to the repository whose one * is the host name, such as
+# "machines/*/home.nix". "" = none.
+# host_files = "hosts/*.nix"
 
+# Names that are never hosts: shared files, retired hosts' bookmarks.
+# ignore_hosts = ["common", "default"]
+
+# Hosts come from the target bookmarks, host_files and [hosts.<name>] tables;
+# a table alone is enough to list a host. A table overrides how to reach the
+# host, or keeps schaefer from contacting it at all. By default a host is
+# reached by ssh under its own name and uses the top-level repo.
+#
+# Examples:
+#
 # [hosts.laptop]
 # ssh = "me@laptop.lan"
 # repo = "~/src/hm"
+#
+# [hosts.workbox]
+# disabled = true

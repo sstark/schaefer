@@ -66,7 +66,7 @@ func newHostClone(t *testing.T) string {
 func TestLoadRepoNewHostWithoutBookmarks(t *testing.T) {
 	dir := newHostClone(t)
 
-	st, err := loadRepo(dir, "target-")
+	st, err := loadRepo(dir, defaultConfig())
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestLoadRepoTrackedBookmark(t *testing.T) {
 	dir := newHostClone(t)
 	run(t, dir, "jj", "bookmark", "track", "target-old@origin")
 
-	st, err := loadRepo(dir, "target-")
+	st, err := loadRepo(dir, defaultConfig())
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -182,7 +182,7 @@ func herdClone(t *testing.T) string {
 
 func TestLoadRepoStates(t *testing.T) {
 	dir := herdClone(t)
-	st, err := loadRepo(dir, "target-")
+	st, err := loadRepo(dir, defaultConfig())
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -235,7 +235,7 @@ func TestLoadRepoLocalChanges(t *testing.T) {
 	run(t, dir, "jj", "bookmark", "create", "target-fresh", "-r", "main")
 	writeFile(t, dir, "new", "x\n")
 
-	st, err := loadRepo(dir, "target-")
+	st, err := loadRepo(dir, defaultConfig())
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestLoadRepoConflict(t *testing.T) {
 	run(t, dir, "jj", "new", "target-div")
 	writeFile(t, dir, "f", "other\n")
 	run(t, dir, "jj", "new", "@", "main")
-	st, err := loadRepo(dir, "target-")
+	st, err := loadRepo(dir, defaultConfig())
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -276,7 +276,7 @@ func TestLoadRepoConflict(t *testing.T) {
 
 func TestLoadRepoNotARepo(t *testing.T) {
 	isolateJJ(t)
-	if _, err := loadRepo(t.TempDir(), "target-"); err == nil {
+	if _, err := loadRepo(t.TempDir(), defaultConfig()); err == nil {
 		t.Errorf("loadRepo outside a repository: no error")
 	}
 }
@@ -285,7 +285,9 @@ func TestLoadRepoCustomPrefix(t *testing.T) {
 	dir := herdClone(t)
 	run(t, dir, "jj", "bookmark", "create", "deployed-sync", "-r", "main")
 
-	st, err := loadRepo(dir, "deployed-")
+	cfg := defaultConfig()
+	cfg.TargetPrefix = "deployed-"
+	st, err := loadRepo(dir, cfg)
 	if err != nil {
 		t.Fatalf("loadRepo: %v", err)
 	}
@@ -306,6 +308,43 @@ func TestLoadRepoCustomPrefix(t *testing.T) {
 	hint := strings.Join(m.hints("behind", behind, Probe{}, false), "\n")
 	if !strings.Contains(hint, "jj bookmark create deployed-behind -r main") {
 		t.Errorf("hint does not use the prefix:\n%s", hint)
+	}
+}
+
+func TestLoadRepoHostSources(t *testing.T) {
+	dir := herdClone(t)
+	// a layout without hosts/*.nix: one directory per host
+	for _, h := range []string{"m1", "m2"} {
+		os.MkdirAll(filepath.Join(dir, "machines", h), 0o755)
+		writeFile(t, filepath.Join(dir, "machines", h), "home.nix", "{}\n")
+	}
+	cfg := defaultConfig()
+	cfg.HostFiles = "machines/*/home.nix"
+	cfg.IgnoreHosts = []string{"div", "m2"} // a retired host's bookmark, and a file
+	cfg.Hosts = map[string]HostConfig{"cfgonly": {SSH: "x"}, "bad name": {}}
+
+	st, err := loadRepo(dir, cfg)
+	if err != nil {
+		t.Fatalf("loadRepo: %v", err)
+	}
+	// bookmarks: sync, behind (div ignored); files: m1 (m2 ignored; hosts/*.nix
+	// no longer counts, so fresh is gone); config: cfgonly
+	if got, want := hostList(st, ""), []string{"behind", "cfgonly", "m1", "sync"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("hosts = %v, want %v", got, want)
+	}
+	if c := st.Hosts["cfgonly"]; c.HasMark || c.Mark != "target-cfgonly" {
+		t.Errorf("cfgonly: %+v", c)
+	}
+
+	cfg.HostFiles = ""
+	cfg.Hosts = nil
+	cfg.IgnoreHosts = nil
+	st, err = loadRepo(dir, cfg)
+	if err != nil {
+		t.Fatalf("loadRepo: %v", err)
+	}
+	if got, want := hostList(st, ""), []string{"behind", "div", "sync"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("bookmarks only: hosts = %v, want %v", got, want)
 	}
 }
 

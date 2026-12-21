@@ -143,7 +143,7 @@ func (m *model) loadRepoCmd() tea.Cmd {
 		}
 	}
 	return func() tea.Msg {
-		st, err := loadRepo(dir, m.cfg.TargetPrefix)
+		st, err := loadRepo(dir, m.cfg)
 		rels := map[string]Relation{}
 		if err == nil {
 			for h, id := range parents {

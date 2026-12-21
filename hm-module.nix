@@ -3,7 +3,7 @@
 #   programs.schaefer = {
 #     enable = true;
 #     settings = {
-#       repo = "~/git/hm";
+#       repo = "~/src/hm";
 #       hosts.workbox.disabled = true;
 #     };
 #   };
@@ -34,11 +34,8 @@ in
       default = { };
       example = lib.literalExpression ''
         {
-          repo = "~/git/hm";
-          connect_timeout = 5;
-          forward_agent = true;
-          probe_interval = 5;
-          target_prefix = "target-";
+          repo = "~/src/hm";
+          host_files = "machines/*/home.nix";
           hosts = {
             workbox.disabled = true;
             laptop = {
@@ -50,7 +47,8 @@ in
       '';
       description = ''
         Configuration written to {file}`$XDG_CONFIG_HOME/schaefer/config.toml`.
-        See `config.example.toml` in the schaefer repository for all keys.
+        Set only what differs from the defaults; `config.example.toml` in the
+        schaefer repository lists all keys with their defaults.
         Nothing is written when this is empty; schaefer then uses its defaults.
       '';
     };

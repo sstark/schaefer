@@ -16,7 +16,8 @@
           version = "0.1.0";
           src = lib.fileset.toSource {
             root = ./.;
-            fileset = lib.fileset.unions [ ./go.mod ./go.sum (lib.fileset.fileFilter (f: f.hasExt "go") ./.) ];
+            # config.example.toml: the tests check its defaults
+            fileset = lib.fileset.unions [ ./go.mod ./go.sum ./config.example.toml (lib.fileset.fileFilter (f: f.hasExt "go") ./.) ];
           };
           vendorHash = "sha256-B5hWPz1HBX68sxdxpRttqOfUIiF5s9L4z9bsnVo2DB4=";
           meta = {
