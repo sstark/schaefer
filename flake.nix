@@ -28,6 +28,10 @@
         default = schaefer;
       });
 
+      # Both names are in use: homeModules is the newer convention.
+      homeManagerModules.default = import ./hm-module.nix self;
+      homeModules.default = self.homeManagerModules.default;
+
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell { packages = [ pkgs.go pkgs.gopls ]; };
       });

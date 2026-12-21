@@ -116,6 +116,35 @@ Optional, in `~/.config/schaefer/config.toml`; see
 [`config.example.toml`](config.example.toml). Hosts that cannot be reached
 from here (work machines) can be `disabled`.
 
+## Home Manager
+
+The flake has a Home Manager module (`homeManagerModules.default`, also
+available as `homeModules.default`):
+
+```nix
+# flake.nix
+inputs.schaefer = {
+  url = "github:sstark/schaefer";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# in your home configuration's modules
+schaefer.homeManagerModules.default
+{
+  programs.schaefer = {
+    enable = true;
+    settings = {            # written to ~/.config/schaefer/config.toml
+      repo = "~/git/hm";
+      hosts.workbox.disabled = true;
+    };
+  };
+}
+```
+
+`settings` takes the same keys as
+[`config.example.toml`](config.example.toml); leave it empty to use the
+defaults without writing a config file.
+
 ## Build
 
 ```sh
