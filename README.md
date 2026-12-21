@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" width="200" alt="A shepherd with his crook and his dog on a hill under the full moon, watching over a moonlit flock"></p>
+
 # schaefer
 
 A TUI that keeps the herd together: every host of a home-manager flake

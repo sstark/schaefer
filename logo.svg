@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
+  <title>schaefer</title>
+  <defs>
+    <clipPath id="badge">
+      <rect width="512" height="512" rx="96"/>
+    </clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070b1f"/>
+      <stop offset="0.55" stop-color="#16214d"/>
+      <stop offset="1" stop-color="#2b3c74"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff6d8" stop-opacity="0.55"/>
+      <stop offset="0.35" stop-color="#c9d4ff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#c9d4ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="0.42" cy="0.4" r="0.65">
+      <stop offset="0" stop-color="#fffbea"/>
+      <stop offset="0.7" stop-color="#f1ead0"/>
+      <stop offset="1" stop-color="#d9d0b0"/>
+    </radialGradient>
+    <linearGradient id="wool" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2f5ff"/>
+      <stop offset="0.6" stop-color="#b9c4e6"/>
+      <stop offset="1" stop-color="#7d8bb8"/>
+    </linearGradient>
+    <linearGradient id="farhill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2d60"/>
+      <stop offset="1" stop-color="#141e45"/>
+    </linearGradient>
+    <linearGradient id="nearhill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101a3c"/>
+      <stop offset="1" stop-color="#070c22"/>
+    </linearGradient>
+
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9fb0e8" stop-opacity="0"/>
+      <stop offset="0.6" stop-color="#c7d3ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#9fb0e8" stop-opacity="0.1"/>
+    </linearGradient>
+
+    <!-- a sheep facing left, origin between its feet -->
+    <g id="sheep">
+      <g fill="#3a4470">
+        <rect x="-13" y="-11" width="3" height="11" rx="1.5"/>
+        <rect x="-6" y="-11" width="3" height="11" rx="1.5"/>
+        <rect x="6" y="-11" width="3" height="11" rx="1.5"/>
+        <rect x="12" y="-11" width="3" height="11" rx="1.5"/>
+      </g>
+      <g fill="url(#wool)">
+        <circle cx="-13" cy="-22" r="9"/>
+        <circle cx="-3" cy="-29" r="10"/>
+        <circle cx="9" cy="-28" r="10"/>
+        <circle cx="18" cy="-21" r="8"/>
+        <circle cx="11" cy="-15" r="9"/>
+        <circle cx="-3" cy="-15" r="10"/>
+        <circle cx="-15" cy="-15" r="7"/>
+        <circle cx="3" cy="-21" r="12"/>
+      </g>
+      <g fill="#2e3760" stroke="#aebbe8" stroke-width="0.9" stroke-opacity="0.8">
+        <ellipse cx="-21" cy="-32" rx="4.2" ry="2" transform="rotate(-35 -21 -32)"/>
+        <ellipse cx="-25" cy="-25" rx="7.5" ry="5.5" transform="rotate(-18 -25 -25)"/>
+      </g>
+      <circle cx="-27" cy="-27" r="1" fill="#e8ecff"/>
+    </g>
+  </defs>
+
+  <g clip-path="url(#badge)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+
+    <!-- stars -->
+    <g fill="#e8ecff">
+      <circle cx="48" cy="62" r="1.6"/><circle cx="96" cy="118" r="1.1"/>
+      <circle cx="142" cy="48" r="1.4"/><circle cx="188" cy="96" r="0.9"/>
+      <circle cx="226" cy="36" r="1.2"/><circle cx="70" cy="180" r="1"/>
+      <circle cx="120" cy="214" r="0.8"/><circle cx="30" cy="250" r="1.1"/>
+      <circle cx="176" cy="160" r="1.2"/><circle cx="452" cy="56" r="1.3"/>
+      <circle cx="486" cy="120" r="1"/><circle cx="470" cy="214" r="0.9"/>
+      <circle cx="420" cy="30" r="1"/><circle cx="252" cy="120" r="0.8"/>
+      <circle cx="22" cy="132" r="0.9"/><circle cx="214" cy="222" r="0.8"/>
+    </g>
+    <g stroke="#f4f6ff" stroke-linecap="round" stroke-width="1.2">
+      <path d="M110 80 v12 M104 86 h12"/>
+      <path d="M470 160 v10 M465 165 h10"/>
+      <path d="M60 300 v8 M56 304 h8" stroke-opacity="0.7"/>
+    </g>
+
+    <!-- moon -->
+    <circle cx="330" cy="178" r="190" fill="url(#glow)"/>
+    <circle cx="330" cy="178" r="84" fill="url(#moon)"/>
+    <g fill="#d6cca8" opacity="0.55">
+      <circle cx="300" cy="150" r="13"/>
+      <circle cx="356" cy="200" r="18"/>
+      <circle cx="350" cy="140" r="7"/>
+      <circle cx="312" cy="214" r="8"/>
+    </g>
+
+    <!-- hills -->
+    <path d="M0 330 C 90 300 170 296 250 312 C 330 326 420 296 512 304 L512 512 L0 512 Z" fill="url(#farhill)"/>
+    <path d="M0 392 C 110 352 220 326 300 330 C 380 334 450 360 512 352 L512 512 L0 512 Z" fill="url(#nearhill)"/>
+    <!-- moonlit rim on the crest -->
+    <path d="M0 392 C 110 352 220 326 300 330 C 380 334 450 360 512 352" fill="none" stroke="url(#rim)" stroke-width="2"/>
+
+    <!-- shepherd on the crest, against the moon -->
+    <g transform="translate(304 331)" fill="#060a1a">
+      <!-- crook -->
+      <path d="M-34 0 L-34 -128 C -34 -146 -14 -146 -14 -132" fill="none" stroke="#060a1a" stroke-width="4" stroke-linecap="round"/>
+      <!-- cloak -->
+      <path d="M-9 -101 Q -16 -99 -18 -88 L -28 -3 Q -13 3 0 1 Q 14 3 26 -3 L 16 -88 Q 14 -99 8 -101 Z"/>
+      <!-- arm to the crook -->
+      <path d="M-12 -92 Q -24 -86 -34 -76" fill="none" stroke="#060a1a" stroke-width="7" stroke-linecap="round"/>
+      <!-- head and hat -->
+      <circle cx="0" cy="-109" r="9"/>
+      <ellipse cx="0" cy="-116" rx="20" ry="3.6"/>
+      <path d="M-10 -116 Q -9 -131 0 -131 Q 9 -131 10 -116 Z"/>
+    </g>
+
+    <!-- the sheepdog, sitting at the shepherd's side, watching the flock -->
+    <g transform="translate(370 336)" fill="#060a1a" stroke="#8fa2dc" stroke-opacity="0.3" stroke-width="0.9" stroke-linejoin="round">
+      <!-- bushy tail along the ground -->
+      <path d="M27 -8 Q 44 -11 54 0 Q 42 -3 27 -2 Z"/>
+      <!-- far ear -->
+      <path d="M-4 -62 L -5 -79 L -12 -62 Z" stroke="none"/>
+      <!-- body, head with near ear and long muzzle -->
+      <path d="M-25 0 L -10 0 L -8 -14 L -3 0 L 30 0
+               Q 34 -2 32 -14 C 30 -28 20 -40 8 -48
+               L 4 -58 L 3 -76 L -3 -63
+               L -10 -63 Q -15 -61 -18 -59
+               L -32 -55 Q -35 -53 -32 -51
+               L -19 -49 Q -14 -46 -12 -43
+               Q -19 -36 -18 -24 L -19 -5 Q -24 -4 -25 0 Z"/>
+    </g>
+
+    <!-- the flock, front sheep bigger -->
+    <use xlink:href="#sheep" transform="translate(248 348) scale(0.55)"/>
+    <use xlink:href="#sheep" transform="translate(214 358) scale(0.62)"/>
+    <use xlink:href="#sheep" transform="translate(176 378) scale(0.78)"/>
+    <use xlink:href="#sheep" transform="translate(236 392) scale(0.85)"/>
+    <use xlink:href="#sheep" transform="translate(120 404) scale(0.95)"/>
+    <use xlink:href="#sheep" transform="translate(190 430) scale(1.1)"/>
+    <use xlink:href="#sheep" transform="translate(84 452) scale(1.25)"/>
+    <use xlink:href="#sheep" transform="translate(300 448) scale(1.05) scale(-1 1)"/>
+    <use xlink:href="#sheep" transform="translate(168 484) scale(1.45)"/>
+  </g>
+</svg>
